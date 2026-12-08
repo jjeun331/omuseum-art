@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<!-- 우리 학년 작품 전시관 v0.3 교사용 (로그인, 전시 만들기, 작품 올리기, 입장 번호, QR) -->
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>전시관 관리 (선생님용)</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #f1f0ed; color: #35302d; font: 16px/1.6 "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { min-height: 44px; padding: 8px 18px; border: 1px solid #c9c2b8; border-radius: 10px; background: #fff; cursor: pointer; }
+  button:hover { background: #f8f5f0; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.main { background: #c0392b; border-color: #c0392b; color: #fff; font-weight: bold; }
+  button.main:hover { background: #a93226; }
+  button.danger { color: #a93226; }
+  input, textarea, select { width: 100%; padding: 9px 12px; border: 1px solid #c9c2b8; border-radius: 10px; background: #fff; }
+  textarea { resize: vertical; line-height: 1.6; }
+  :focus-visible { outline: 3px solid #86682f; outline-offset: 1px; }
+  label { display: block; font-weight: bold; margin: 18px 0 6px; }
+  h1, h2 { line-height: 1.35; margin: 0; }
+  h2 { font-size: 20px; }
+  .hint { color: #6b645f; font-size: 15px; margin: 6px 0; }
+  .warn { background: #fdeeea; color: #8f2c20; border-radius: 10px; padding: 12px 16px; margin: 12px 0; white-space: pre-line; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+  /* 로그인, 처음 만들기 */
+  .box { max-width: 460px; margin: 10vh auto 40px; background: #fff; border-radius: 18px; padding: 30px 28px; }
+  .box h1 { font-size: 26px; margin-bottom: 8px; }
+  .box .main { width: 100%; margin-top: 22px; min-height: 52px; font-size: 18px; }
+  .box .sub { width: 100%; margin-top: 10px; }
+
+  /* 위쪽 줄 */
+  header { position: sticky; top: 0; z-index: 3; background: #fff; border-bottom: 1px solid #dcd6cc; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 18px; }
+  .top { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding-top: 12px; }
+  .top h1 { font-size: 21px; flex: 1 1 200px; }
+  #state { font-size: 15px; color: #4d6b3c; }
+  #state.busy { color: #86682f; } #state.bad { color: #a93226; font-weight: bold; }
+  nav { display: flex; gap: 4px; overflow-x: auto; margin-top: 6px; }
+  nav button { border: 0; border-radius: 0; background: none; padding: 10px 14px; white-space: nowrap; border-bottom: 4px solid transparent; color: #6b645f; }
+  nav button[aria-selected=true] { color: #35302d; font-weight: bold; border-color: #c0392b; }
+  main.wrap { padding: 24px 18px 80px; }
+  .panel { background: #fff; border-radius: 16px; padding: 22px 24px; margin-bottom: 18px; }
+
+  /* 작품 */
+  #drop { border: 2px dashed #b9a98f; border-radius: 16px; background: #fbf9f5; padding: 24px; text-align: center; }
+  #drop.over { background: #f3e9d8; border-color: #86682f; }
+  #prog { height: 10px; border-radius: 5px; background: #e6dfd3; overflow: hidden; margin: 12px 0 6px; }
+  #prog i { display: block; height: 100%; width: 0; background: #c0392b; transition: width .2s; }
+  #works { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+  .room { grid-column: 1 / -1; margin-top: 18px; display: flex; gap: 10px; align-items: baseline; }
+  .work { background: #fff; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .work .pic { height: 190px; background: #ece9e3; border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; color: #6b645f; }
+  .work .pic img { max-width: 100%; max-height: 100%; display: block; }
+  .work .ord { display: flex; align-items: center; gap: 6px; }
+  .work .ord input { width: 66px; text-align: center; padding: 8px 4px; }
+  .work .ord button { margin-left: 0; padding: 8px 13px; }
+  .work .ord span { margin-right: auto; }
+  .work .acts { display: flex; gap: 6px; }
+  .work .acts button { flex: 1; padding: 8px 4px; font-size: 15px; }
+  .work.wait { opacity: .5; pointer-events: none; }
+
+  /* 입장 번호 */
+  #nums { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  #nums button { min-height: 40px; padding: 4px 12px; font-variant-numeric: tabular-nums; }
+  #poster { width: min(340px, 100%); border: 1px solid #dcd6cc; border-radius: 10px; display: block; margin: 16px 0; }
+  #addr { font-family: ui-monospace, Consolas, monospace; background: #f5f2ec; padding: 10px 12px; border-radius: 8px; word-break: break-all; }
+  @media (max-width: 520px) { .panel { padding: 18px 16px; } #works { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div id="login" class="box">
+  <h1>전시관 관리</h1>
+  <p class="hint" id="loginText">준비하고 있어요...</p>
+  <div class="warn" id="loginErr" role="alert" hidden></div>
+  <button class="main" id="loginBtn" hidden>구글 계정으로 로그인</button>
+</div>
+
+<form id="make" class="box" hidden>
+  <h1>새 전시 만들기</h1>
+  <p class="hint">나중에 언제든지 고칠 수 있어요.</p>
+  <label for="mClass">반 이름</label>
+  <input id="mClass" maxlength="20" placeholder="예: 3학년 1반" required>
+  <label for="mTitle">전시회 제목</label>
+  <input id="mTitle" maxlength="30" placeholder="예: 우리가 그린 가을" required>
+  <div class="warn" id="makeErr" role="alert" hidden></div>
+  <button class="main" id="makeBtn">만들기</button>
+  <button class="sub" id="makeCancel" type="button">돌아가기</button>
+</form>
+
+<div id="app" hidden>
+  <header>
+    <div class="wrap top">
+      <h1 id="hTitle"></h1>
+      <span id="state" role="status"></span>
+      <button id="preview">전시관 미리 보기</button>
+      <button id="logout">로그아웃</button>
+    </div>
+    <nav class="wrap" role="tablist">
+      <button role="tab" data-tab="tWorks">작품 <span id="cnt"></span></button>
+      <button role="tab" data-tab="tInfo">전시 정보</button>
+      <button role="tab" data-tab="tRoster">입장 번호</button>
+      <button role="tab" data-tab="tQr">QR·코드</button>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="warn" id="conflict" role="alert" hidden>다른 창이나 기기에서 이 전시를 고쳤어요. 새로고침한 다음 이어서 해 주세요.
+      <button id="reload">새로고침</button></div>
+
+    <section id="tWorks">
+      <div id="drop">
+        <button class="main" id="pick">작품 그림 올리기 (여러 장 가능)</button>
+        <p class="hint">사진을 이곳에 끌어다 놓아도 돼요. 크기는 자동으로 줄여 드려요.<br>
+        파일 이름을 <b>작가_제목.jpg</b>로 해 두면 작가와 제목이 저절로 채워져요.</p>
+        <input type="file" id="files" accept="image/*" multiple hidden>
+        <input type="file" id="oneFile" accept="image/*" hidden>
+        <div id="upBox" hidden><div id="prog"><i></i></div><span id="upText" role="status"></span></div>
+        <div class="warn" id="upErr" role="alert" hidden></div>
+      </div>
+      <p class="hint">작가 이름은 전시관에 그대로 보여요. 별명을 쓰면 더 안전해요. 쓴 내용은 자동으로 저장돼요.</p>
+      <div id="works"></div>
+    </section>
+
+    <section id="tInfo" hidden>
+      <div class="panel">
+        <h2>전시 정보</h2>
+        <label for="iClass">반 이름</label><input id="iClass" data-info="className" maxlength="20">
+        <label for="iTitle">전시회 제목</label><input id="iTitle" data-info="title" maxlength="30">
+        <label for="iGuide">전시 안내글 (로비의 '전시 소개'에 나와요)</label>
+        <select id="sGuide" aria-label="전시 안내글 예시 문구"></select>
+        <textarea id="iGuide" data-info="guide" maxlength="300" rows="5" style="margin-top:8px"></textarea>
+        <label for="iPhoto">포토존 안내글</label>
+        <select id="sPhoto" aria-label="포토존 안내글 예시 문구"></select>
+        <textarea id="iPhoto" data-info="photozone" maxlength="120" rows="3" style="margin-top:8px"></textarea>
+      </div>
+      <div class="panel">
+        <h2>전시 바꾸기</h2>
+        <p class="hint">내가 만든 전시만 나와요.</p>
+        <div class="row"><select id="switch" aria-label="전시 고르기" style="flex:1 1 220px;width:auto"></select><button id="newEx">새 전시 만들기</button></div>
+      </div>
+      <div class="panel">
+        <h2>이 전시 지우기</h2>
+        <p class="hint">작품과 글이 모두 지워지고 되돌릴 수 없어요. 입장 번호는 지워지지 않아요.</p>
+        <button class="danger" id="delEx">전시 지우기</button>
+      </div>
+    </section>
+
+    <section id="tRoster" hidden>
+      <div class="panel">
+        <h2>번호 자동으로 만들기</h2>
+        <p class="hint">무작위 4자리 번호를 만들어 저장하고, 명단 파일(CSV)을 내려받아요. 파일의 이름 칸은 선생님이 직접 채워 따로 보관하세요.</p>
+        <div class="row"><input id="rCount" type="number" min="1" max="40" value="27" aria-label="학생 수" style="width:90px"> 명
+          <button class="main" id="rMake">번호 만들기</button></div>
+      </div>
+      <div class="panel">
+        <h2>이미 있는 명단 올리기 (CSV)</h2>
+        <p class="hint">4자리 번호만 골라 저장해요. 파일에 학생 이름이 있어도 인터넷으로 보내지 않아요. 번호 칸의 제목은 '입장번호'로 해 주세요.</p>
+        <button id="rPick">CSV 파일 고르기</button>
+        <input type="file" id="rFile" accept=".csv,text/csv,text/plain" hidden>
+      </div>
+      <div class="panel">
+        <h2>우리 반 입장 번호 <span id="rCnt"></span></h2>
+        <p class="hint">번호를 누르면 지울 수 있어요. 이 번호 하나로 세 반 전시에 모두 들어갈 수 있어요. (학생 입장은 v0.4부터)</p>
+        <div id="nums"></div>
+        <div class="row" style="margin-top:16px"><button class="danger" id="rClear">우리 반 번호 모두 지우기</button></div>
+      </div>
+      <div class="warn">명단 파일은 GitHub에 절대 올리지 마세요.</div>
+    </section>
+
+    <section id="tQr" hidden>
+      <div class="panel">
+        <h2>전시관 코드 <span id="qCode"></span></h2>
+        <p class="hint">학생 입장은 v0.4부터 열려요. 지금은 등록된 선생님만 이 주소로 들어갈 수 있어요.</p>
+        <div class="warn" id="qWarn" hidden>지금은 시험용 주소예요. GitHub Pages 주소로 이 화면을 연 다음 QR을 내려받으세요.</div>
+        <canvas id="poster" width="900" height="1180" role="img" aria-label="전시관 QR 안내지"></canvas>
+        <p id="addr"></p>
+        <div class="row"><button class="main" id="qSave">QR 그림 내려받기</button><button id="qCopy">주소 복사</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>/* QR 그리기 도구: qrcode-generator 1.4.4, (c) Kazuhiko Arase, MIT License */
+var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,h=null,i=[],v={},_=function(a,f){r=n*4+17,t=(function(e){for(var u=new Array(e),o=0;o<e;o+=1){u[o]=new Array(e);for(var d=0;d<e;d+=1)u[o][d]=null}return u})(r),B(0,0),B(r-7,0),B(0,r-7),E(),T(),m(a,f),n>=7&&N(a),h==null&&(h=nr(n,s,i)),U(h,f)},B=function(a,f){for(var e=-1;e<=7;e+=1)if(!(a+e<=-1||r<=a+e))for(var u=-1;u<=7;u+=1)f+u<=-1||r<=f+u||(0<=e&&e<=6&&(u==0||u==6)||0<=u&&u<=6&&(e==0||e==6)||2<=e&&e<=4&&2<=u&&u<=4?t[a+e][f+u]=!0:t[a+e][f+u]=!1)},y=function(){for(var a=0,f=0,e=0;e<8;e+=1){_(!0,e);var u=k.getLostPoint(v);(e==0||a>u)&&(a=u,f=e)}return f},T=function(){for(var a=8;a<r-8;a+=1)t[a][6]==null&&(t[a][6]=a%2==0);for(var f=8;f<r-8;f+=1)t[6][f]==null&&(t[6][f]=f%2==0)},E=function(){for(var a=k.getPatternPosition(n),f=0;f<a.length;f+=1)for(var e=0;e<a.length;e+=1){var u=a[f],o=a[e];if(t[u][o]==null)for(var d=-2;d<=2;d+=1)for(var c=-2;c<=2;c+=1)d==-2||d==2||c==-2||c==2||d==0&&c==0?t[u+d][o+c]=!0:t[u+d][o+c]=!1}},N=function(a){for(var f=k.getBCHTypeNumber(n),e=0;e<18;e+=1){var u=!a&&(f>>e&1)==1;t[Math.floor(e/3)][e%3+r-8-3]=u}for(var e=0;e<18;e+=1){var u=!a&&(f>>e&1)==1;t[e%3+r-8-3][Math.floor(e/3)]=u}},m=function(a,f){for(var e=s<<3|f,u=k.getBCHTypeInfo(e),o=0;o<15;o+=1){var d=!a&&(u>>o&1)==1;o<6?t[o][8]=d:o<8?t[o+1][8]=d:t[r-15+o][8]=d}for(var o=0;o<15;o+=1){var d=!a&&(u>>o&1)==1;o<8?t[8][r-o-1]=d:o<9?t[8][15-o-1+1]=d:t[8][15-o-1]=d}t[r-8][8]=!a},U=function(a,f){for(var e=-1,u=r-1,o=7,d=0,c=k.getMaskFunction(f),p=r-1;p>0;p-=2)for(p==6&&(p-=1);;){for(var b=0;b<2;b+=1)if(t[u][p-b]==null){var C=!1;d<a.length&&(C=(a[d]>>>o&1)==1);var A=c(u,p-b);A&&(C=!C),t[u][p-b]=C,o-=1,o==-1&&(d+=1,o=7)}if(u+=e,u<0||r<=u){u-=e,e=-e;break}}},H=function(a,f){for(var e=0,u=0,o=0,d=new Array(f.length),c=new Array(f.length),p=0;p<f.length;p+=1){var b=f[p].dataCount,C=f[p].totalCount-b;u=Math.max(u,b),o=Math.max(o,C),d[p]=new Array(b);for(var A=0;A<d[p].length;A+=1)d[p][A]=255&a.getBuffer()[A+e];e+=b;var R=k.getErrorCorrectPolynomial(C),I=K(d[p],R.getLength()-1),S=I.mod(R);c[p]=new Array(R.getLength()-1);for(var A=0;A<c[p].length;A+=1){var X=A+S.getLength()-c[p].length;c[p][A]=X>=0?S.getAt(X):0}}for(var Z=0,A=0;A<f.length;A+=1)Z+=f[A].totalCount;for(var J=new Array(Z),Q=0,A=0;A<u;A+=1)for(var p=0;p<f.length;p+=1)A<d[p].length&&(J[Q]=d[p][A],Q+=1);for(var A=0;A<o;A+=1)for(var p=0;p<f.length;p+=1)A<c[p].length&&(J[Q]=c[p][A],Q+=1);return J},nr=function(a,f,e){for(var u=Y.getRSBlocks(a,f),o=G(),d=0;d<e.length;d+=1){var c=e[d];o.put(c.getMode(),4),o.put(c.getLength(),k.getLengthInBits(c.getMode(),a)),c.write(o)}for(var p=0,d=0;d<u.length;d+=1)p+=u[d].dataCount;if(o.getLengthInBits()>p*8)throw"code length overflow. ("+o.getLengthInBits()+">"+p*8+")";for(o.getLengthInBits()+4<=p*8&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=p*8||(o.put(g,8),o.getLengthInBits()>=p*8));)o.put(l,8);return H(o,u)};v.addData=function(a,f){f=f||"Byte";var e=null;switch(f){case"Numeric":e=$(a);break;case"Alphanumeric":e=W(a);break;case"Byte":e=V(a);break;case"Kanji":e=q(a);break;default:throw"mode:"+f}i.push(e),h=null},v.isDark=function(a,f){if(a<0||r<=a||f<0||r<=f)throw a+","+f;return t[a][f]},v.getModuleCount=function(){return r},v.make=function(){if(n<1){for(var a=1;a<40;a++){for(var f=Y.getRSBlocks(a,s),e=G(),u=0;u<i.length;u++){var o=i[u];e.put(o.getMode(),4),e.put(o.getLength(),k.getLengthInBits(o.getMode(),a)),o.write(e)}for(var d=0,u=0;u<f.length;u++)d+=f[u].dataCount;if(e.getLengthInBits()<=d*8)break}n=a}_(!1,y())},v.createTableTag=function(a,f){a=a||2,f=typeof f>"u"?a*4:f;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+f+"px;",e+='">',e+="<tbody>";for(var u=0;u<v.getModuleCount();u+=1){e+="<tr>";for(var o=0;o<v.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+a+"px;",e+=" height: "+a+"px;",e+=" background-color: ",e+=v.isDark(u,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>",e},v.createSvgTag=function(a,f,e,u){var o={};typeof arguments[0]=="object"&&(o=arguments[0],a=o.cellSize,f=o.margin,e=o.alt,u=o.title),a=a||2,f=typeof f>"u"?a*4:f,e=typeof e=="string"?{text:e}:e||{},e.text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,u=typeof u=="string"?{text:u}:u||{},u.text=u.text||null,u.id=u.text?u.id||"qrcode-title":null;var d=v.getModuleCount()*a+f*2,c,p,b,C,A="",R;for(R="l"+a+",0 0,"+a+" -"+a+",0 0,-"+a+"z ",A+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',A+=o.scalable?"":' width="'+d+'px" height="'+d+'px"',A+=' viewBox="0 0 '+d+" "+d+'" ',A+=' preserveAspectRatio="xMinYMin meet"',A+=u.text||e.text?' role="img" aria-labelledby="'+F([u.id,e.id].join(" ").trim())+'"':"",A+=">",A+=u.text?'<title id="'+F(u.id)+'">'+F(u.text)+"</title>":"",A+=e.text?'<description id="'+F(e.id)+'">'+F(e.text)+"</description>":"",A+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',A+='<path d="',b=0;b<v.getModuleCount();b+=1)for(C=b*a+f,c=0;c<v.getModuleCount();c+=1)v.isDark(b,c)&&(p=c*a+f,A+="M"+p+","+C+R);return A+='" stroke="transparent" fill="black"/>',A+="</svg>",A},v.createDataURL=function(a,f){a=a||2,f=typeof f>"u"?a*4:f;var e=v.getModuleCount()*a+f*2,u=f,o=e-f;return er(e,e,function(d,c){if(u<=d&&d<o&&u<=c&&c<o){var p=Math.floor((d-u)/a),b=Math.floor((c-u)/a);return v.isDark(b,p)?0:1}else return 1})},v.createImgTag=function(a,f,e){a=a||2,f=typeof f>"u"?a*4:f;var u=v.getModuleCount()*a+f*2,o="";return o+="<img",o+=' src="',o+=v.createDataURL(a,f),o+='"',o+=' width="',o+=u,o+='"',o+=' height="',o+=u,o+='"',e&&(o+=' alt="',o+=F(e),o+='"'),o+="/>",o};var F=function(a){for(var f="",e=0;e<a.length;e+=1){var u=a.charAt(e);switch(u){case"<":f+="&lt;";break;case">":f+="&gt;";break;case"&":f+="&amp;";break;case'"':f+="&quot;";break;default:f+=u;break}}return f},ar=function(a){var f=1;a=typeof a>"u"?f*2:a;var e=v.getModuleCount()*f+a*2,u=a,o=e-a,d,c,p,b,C,A={"\u2588\u2588":"\u2588","\u2588 ":"\u2580"," \u2588":"\u2584","  ":" "},R={"\u2588\u2588":"\u2580","\u2588 ":"\u2580"," \u2588":" ","  ":" "},I="";for(d=0;d<e;d+=2){for(p=Math.floor((d-u)/f),b=Math.floor((d+1-u)/f),c=0;c<e;c+=1)C="\u2588",u<=c&&c<o&&u<=d&&d<o&&v.isDark(p,Math.floor((c-u)/f))&&(C=" "),u<=c&&c<o&&u<=d+1&&d+1<o&&v.isDark(b,Math.floor((c-u)/f))?C+=" ":C+="\u2588",I+=a<1&&d+1>=o?R[C]:A[C];I+=`
+`}return e%2&&a>0?I.substring(0,I.length-e-1)+Array(e+1).join("\u2580"):I.substring(0,I.length-1)};return v.createASCII=function(a,f){if(a=a||1,a<2)return ar(f);a-=1,f=typeof f>"u"?a*2:f;var e=v.getModuleCount()*a+f*2,u=f,o=e-f,d,c,p,b,C=Array(a+1).join("\u2588\u2588"),A=Array(a+1).join("  "),R="",I="";for(d=0;d<e;d+=1){for(p=Math.floor((d-u)/a),I="",c=0;c<e;c+=1)b=1,u<=c&&c<o&&u<=d&&d<o&&v.isDark(p,Math.floor((c-u)/a))&&(b=0),I+=b?C:A;for(p=0;p<a;p+=1)R+=I+`
+`}return R.substring(0,R.length-1)},v.renderTo2dContext=function(a,f){f=f||2;for(var e=v.getModuleCount(),u=0;u<e;u++)for(var o=0;o<e;o++)a.fillStyle=v.isDark(u,o)?"black":"white",a.fillRect(u*f,o*f,f,f)},v};P.stringToBytesFuncs={default:function(x){for(var w=[],g=0;g<x.length;g+=1){var l=x.charCodeAt(g);w.push(l&255)}return w}},P.stringToBytes=P.stringToBytesFuncs.default,P.createStringToBytes=function(x,w){var g=(function(){for(var n=rr(x),s=function(){var T=n.read();if(T==-1)throw"eof";return T},t=0,r={};;){var h=n.read();if(h==-1)break;var i=s(),v=s(),_=s(),B=String.fromCharCode(h<<8|i),y=v<<8|_;r[B]=y,t+=1}if(t!=w)throw t+" != "+w;return r})(),l=63;return function(n){for(var s=[],t=0;t<n.length;t+=1){var r=n.charCodeAt(t);if(r<128)s.push(r);else{var h=g[n.charAt(t)];typeof h=="number"?(h&255)==h?s.push(h):(s.push(h>>>8),s.push(h&255)):s.push(l)}}return s}};var D={MODE_NUMBER:1,MODE_ALPHA_NUM:2,MODE_8BIT_BYTE:4,MODE_KANJI:8},O={L:1,M:0,Q:3,H:2},L={PATTERN000:0,PATTERN001:1,PATTERN010:2,PATTERN011:3,PATTERN100:4,PATTERN101:5,PATTERN110:6,PATTERN111:7},k=(function(){var x=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],w=1335,g=7973,l=21522,n={},s=function(t){for(var r=0;t!=0;)r+=1,t>>>=1;return r};return n.getBCHTypeInfo=function(t){for(var r=t<<10;s(r)-s(w)>=0;)r^=w<<s(r)-s(w);return(t<<10|r)^l},n.getBCHTypeNumber=function(t){for(var r=t<<12;s(r)-s(g)>=0;)r^=g<<s(r)-s(g);return t<<12|r},n.getPatternPosition=function(t){return x[t-1]},n.getMaskFunction=function(t){switch(t){case L.PATTERN000:return function(r,h){return(r+h)%2==0};case L.PATTERN001:return function(r,h){return r%2==0};case L.PATTERN010:return function(r,h){return h%3==0};case L.PATTERN011:return function(r,h){return(r+h)%3==0};case L.PATTERN100:return function(r,h){return(Math.floor(r/2)+Math.floor(h/3))%2==0};case L.PATTERN101:return function(r,h){return r*h%2+r*h%3==0};case L.PATTERN110:return function(r,h){return(r*h%2+r*h%3)%2==0};case L.PATTERN111:return function(r,h){return(r*h%3+(r+h)%2)%2==0};default:throw"bad maskPattern:"+t}},n.getErrorCorrectPolynomial=function(t){for(var r=K([1],0),h=0;h<t;h+=1)r=r.multiply(K([1,M.gexp(h)],0));return r},n.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case D.MODE_NUMBER:return 10;case D.MODE_ALPHA_NUM:return 9;case D.MODE_8BIT_BYTE:return 8;case D.MODE_KANJI:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case D.MODE_NUMBER:return 12;case D.MODE_ALPHA_NUM:return 11;case D.MODE_8BIT_BYTE:return 16;case D.MODE_KANJI:return 10;default:throw"mode:"+t}else if(r<41)switch(t){case D.MODE_NUMBER:return 14;case D.MODE_ALPHA_NUM:return 13;case D.MODE_8BIT_BYTE:return 16;case D.MODE_KANJI:return 12;default:throw"mode:"+t}else throw"type:"+r},n.getLostPoint=function(t){for(var r=t.getModuleCount(),h=0,i=0;i<r;i+=1)for(var v=0;v<r;v+=1){for(var _=0,B=t.isDark(i,v),y=-1;y<=1;y+=1)if(!(i+y<0||r<=i+y))for(var T=-1;T<=1;T+=1)v+T<0||r<=v+T||y==0&&T==0||B==t.isDark(i+y,v+T)&&(_+=1);_>5&&(h+=3+_-5)}for(var i=0;i<r-1;i+=1)for(var v=0;v<r-1;v+=1){var E=0;t.isDark(i,v)&&(E+=1),t.isDark(i+1,v)&&(E+=1),t.isDark(i,v+1)&&(E+=1),t.isDark(i+1,v+1)&&(E+=1),(E==0||E==4)&&(h+=3)}for(var i=0;i<r;i+=1)for(var v=0;v<r-6;v+=1)t.isDark(i,v)&&!t.isDark(i,v+1)&&t.isDark(i,v+2)&&t.isDark(i,v+3)&&t.isDark(i,v+4)&&!t.isDark(i,v+5)&&t.isDark(i,v+6)&&(h+=40);for(var v=0;v<r;v+=1)for(var i=0;i<r-6;i+=1)t.isDark(i,v)&&!t.isDark(i+1,v)&&t.isDark(i+2,v)&&t.isDark(i+3,v)&&t.isDark(i+4,v)&&!t.isDark(i+5,v)&&t.isDark(i+6,v)&&(h+=40);for(var N=0,v=0;v<r;v+=1)for(var i=0;i<r;i+=1)t.isDark(i,v)&&(N+=1);var m=Math.abs(100*N/r/r-50)/5;return h+=m*10,h},n})(),M=(function(){for(var x=new Array(256),w=new Array(256),g=0;g<8;g+=1)x[g]=1<<g;for(var g=8;g<256;g+=1)x[g]=x[g-4]^x[g-5]^x[g-6]^x[g-8];for(var g=0;g<255;g+=1)w[x[g]]=g;var l={};return l.glog=function(n){if(n<1)throw"glog("+n+")";return w[n]},l.gexp=function(n){for(;n<0;)n+=255;for(;n>=256;)n-=255;return x[n]},l})();function K(x,w){if(typeof x.length>"u")throw x.length+"/"+w;var g=(function(){for(var n=0;n<x.length&&x[n]==0;)n+=1;for(var s=new Array(x.length-n+w),t=0;t<x.length-n;t+=1)s[t]=x[t+n];return s})(),l={};return l.getAt=function(n){return g[n]},l.getLength=function(){return g.length},l.multiply=function(n){for(var s=new Array(l.getLength()+n.getLength()-1),t=0;t<l.getLength();t+=1)for(var r=0;r<n.getLength();r+=1)s[t+r]^=M.gexp(M.glog(l.getAt(t))+M.glog(n.getAt(r)));return K(s,0)},l.mod=function(n){if(l.getLength()-n.getLength()<0)return l;for(var s=M.glog(l.getAt(0))-M.glog(n.getAt(0)),t=new Array(l.getLength()),r=0;r<l.getLength();r+=1)t[r]=l.getAt(r);for(var r=0;r<n.getLength();r+=1)t[r]^=M.gexp(M.glog(n.getAt(r))+s);return K(t,0).mod(n)},l}var Y=(function(){var x=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],w=function(n,s){var t={};return t.totalCount=n,t.dataCount=s,t},g={},l=function(n,s){switch(s){case O.L:return x[(n-1)*4+0];case O.M:return x[(n-1)*4+1];case O.Q:return x[(n-1)*4+2];case O.H:return x[(n-1)*4+3];default:return}};return g.getRSBlocks=function(n,s){var t=l(n,s);if(typeof t>"u")throw"bad rs block @ typeNumber:"+n+"/errorCorrectionLevel:"+s;for(var r=t.length/3,h=[],i=0;i<r;i+=1)for(var v=t[i*3+0],_=t[i*3+1],B=t[i*3+2],y=0;y<v;y+=1)h.push(w(_,B));return h},g})(),G=function(){var x=[],w=0,g={};return g.getBuffer=function(){return x},g.getAt=function(l){var n=Math.floor(l/8);return(x[n]>>>7-l%8&1)==1},g.put=function(l,n){for(var s=0;s<n;s+=1)g.putBit((l>>>n-s-1&1)==1)},g.getLengthInBits=function(){return w},g.putBit=function(l){var n=Math.floor(w/8);x.length<=n&&x.push(0),l&&(x[n]|=128>>>w%8),w+=1},g},$=function(x){var w=D.MODE_NUMBER,g=x,l={};l.getMode=function(){return w},l.getLength=function(t){return g.length},l.write=function(t){for(var r=g,h=0;h+2<r.length;)t.put(n(r.substring(h,h+3)),10),h+=3;h<r.length&&(r.length-h==1?t.put(n(r.substring(h,h+1)),4):r.length-h==2&&t.put(n(r.substring(h,h+2)),7))};var n=function(t){for(var r=0,h=0;h<t.length;h+=1)r=r*10+s(t.charAt(h));return r},s=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-48;throw"illegal char :"+t};return l},W=function(x){var w=D.MODE_ALPHA_NUM,g=x,l={};l.getMode=function(){return w},l.getLength=function(s){return g.length},l.write=function(s){for(var t=g,r=0;r+1<t.length;)s.put(n(t.charAt(r))*45+n(t.charAt(r+1)),11),r+=2;r<t.length&&s.put(n(t.charAt(r)),6)};var n=function(s){if("0"<=s&&s<="9")return s.charCodeAt(0)-48;if("A"<=s&&s<="Z")return s.charCodeAt(0)-65+10;switch(s){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+s}};return l},V=function(x){var w=D.MODE_8BIT_BYTE,g=x,l=P.stringToBytes(x),n={};return n.getMode=function(){return w},n.getLength=function(s){return l.length},n.write=function(s){for(var t=0;t<l.length;t+=1)s.put(l[t],8)},n},q=function(x){var w=D.MODE_KANJI,g=x,l=P.stringToBytesFuncs.SJIS;if(!l)throw"sjis not supported.";(function(t,r){var h=l(t);if(h.length!=2||(h[0]<<8|h[1])!=r)throw"sjis not supported."})("\u53CB",38726);var n=l(x),s={};return s.getMode=function(){return w},s.getLength=function(t){return~~(n.length/2)},s.write=function(t){for(var r=n,h=0;h+1<r.length;){var i=(255&r[h])<<8|255&r[h+1];if(33088<=i&&i<=40956)i-=33088;else if(57408<=i&&i<=60351)i-=49472;else throw"illegal char at "+(h+1)+"/"+i;i=(i>>>8&255)*192+(i&255),t.put(i,13),h+=2}if(h<r.length)throw"illegal char at "+(h+1)},s},j=function(){var x=[],w={};return w.writeByte=function(g){x.push(g&255)},w.writeShort=function(g){w.writeByte(g),w.writeByte(g>>>8)},w.writeBytes=function(g,l,n){l=l||0,n=n||g.length;for(var s=0;s<n;s+=1)w.writeByte(g[s+l])},w.writeString=function(g){for(var l=0;l<g.length;l+=1)w.writeByte(g.charCodeAt(l))},w.toByteArray=function(){return x},w.toString=function(){var g="";g+="[";for(var l=0;l<x.length;l+=1)l>0&&(g+=","),g+=x[l];return g+="]",g},w},z=function(){var x=0,w=0,g=0,l="",n={},s=function(r){l+=String.fromCharCode(t(r&63))},t=function(r){if(!(r<0)){if(r<26)return 65+r;if(r<52)return 97+(r-26);if(r<62)return 48+(r-52);if(r==62)return 43;if(r==63)return 47}throw"n:"+r};return n.writeByte=function(r){for(x=x<<8|r&255,w+=8,g+=1;w>=6;)s(x>>>w-6),w-=6},n.flush=function(){if(w>0&&(s(x<<6-w),x=0,w=0),g%3!=0)for(var r=3-g%3,h=0;h<r;h+=1)l+="="},n.toString=function(){return l},n},rr=function(x){var w=x,g=0,l=0,n=0,s={};s.read=function(){for(;n<8;){if(g>=w.length){if(n==0)return-1;throw"unexpected end of file./"+n}var r=w.charAt(g);if(g+=1,r=="=")return n=0,-1;if(r.match(/^\s$/))continue;l=l<<6|t(r.charCodeAt(0)),n+=6}var h=l>>>n-8&255;return n-=8,h};var t=function(r){if(65<=r&&r<=90)return r-65;if(97<=r&&r<=122)return r-97+26;if(48<=r&&r<=57)return r-48+52;if(r==43)return 62;if(r==47)return 63;throw"c:"+r};return s},tr=function(x,w){var g=x,l=w,n=new Array(x*w),s={};s.setPixel=function(i,v,_){n[v*g+i]=_},s.write=function(i){i.writeString("GIF87a"),i.writeShort(g),i.writeShort(l),i.writeByte(128),i.writeByte(0),i.writeByte(0),i.writeByte(0),i.writeByte(0),i.writeByte(0),i.writeByte(255),i.writeByte(255),i.writeByte(255),i.writeString(","),i.writeShort(0),i.writeShort(0),i.writeShort(g),i.writeShort(l),i.writeByte(0);var v=2,_=r(v);i.writeByte(v);for(var B=0;_.length-B>255;)i.writeByte(255),i.writeBytes(_,B,255),B+=255;i.writeByte(_.length-B),i.writeBytes(_,B,_.length-B),i.writeByte(0),i.writeString(";")};var t=function(i){var v=i,_=0,B=0,y={};return y.write=function(T,E){if(T>>>E)throw"length over";for(;_+E>=8;)v.writeByte(255&(T<<_|B)),E-=8-_,T>>>=8-_,B=0,_=0;B=T<<_|B,_=_+E},y.flush=function(){_>0&&v.writeByte(B)},y},r=function(i){for(var v=1<<i,_=(1<<i)+1,B=i+1,y=h(),T=0;T<v;T+=1)y.add(String.fromCharCode(T));y.add(String.fromCharCode(v)),y.add(String.fromCharCode(_));var E=j(),N=t(E);N.write(v,B);var m=0,U=String.fromCharCode(n[m]);for(m+=1;m<n.length;){var H=String.fromCharCode(n[m]);m+=1,y.contains(U+H)?U=U+H:(N.write(y.indexOf(U),B),y.size()<4095&&(y.size()==1<<B&&(B+=1),y.add(U+H)),U=H)}return N.write(y.indexOf(U),B),N.write(_,B),N.flush(),E.toByteArray()},h=function(){var i={},v=0,_={};return _.add=function(B){if(_.contains(B))throw"dup key:"+B;i[B]=v,v+=1},_.size=function(){return v},_.indexOf=function(B){return i[B]},_.contains=function(B){return typeof i[B]<"u"},_};return s},er=function(x,w,g){for(var l=tr(x,w),n=0;n<w;n+=1)for(var s=0;s<x;s+=1)l.setPixel(s,n,g(s,n));var t=j();l.write(t);for(var r=z(),h=t.toByteArray(),i=0;i<h.length;i+=1)r.writeByte(h[i]);return r.flush(),"data:image/gif;base64,"+r};return P})();(function(){qrcode.stringToBytesFuncs["UTF-8"]=function(P){function D(O){for(var L=[],k=0;k<O.length;k++){var M=O.charCodeAt(k);M<128?L.push(M):M<2048?L.push(192|M>>6,128|M&63):M<55296||M>=57344?L.push(224|M>>12,128|M>>6&63,128|M&63):(k++,M=65536+((M&1023)<<10|O.charCodeAt(k)&1023),L.push(240|M>>18,128|M>>12&63,128|M>>6&63,128|M&63))}return L}return D(P)}})(),(function(P){typeof define=="function"&&define.amd?define([],P):typeof exports=="object"&&(module.exports=P())})(function(){return qrcode});
+</script>
+<script src="config.js"></script>
+<script type="module">
+/* =====================================================================
+   ★ 선생님이 바꿔 볼 수 있는 곳: 예시 문구 (\n은 줄바꿈) ★
+   ===================================================================== */
+const GUIDES = [
+  '친구들이 정성껏 만든 작품을 천천히 둘러보세요.\n작품 앞에서 잠시 멈추어 마음에 드는 부분을 찾아보아요.',
+  '작품마다 친구의 생각과 이야기가 담겨 있어요.\n설명을 읽고 작가의 마음을 상상해 보세요.',
+  '한 해 동안 열심히 만든 작품을 모았어요.\n마음에 드는 작품에 하트로 응원을 보내 주세요.',
+  '우리 반 전시회에 와 주어서 고마워요.\n색과 모양, 재료를 살펴보며 즐겁게 감상하세요.'
+];
+const PHOTOS = [
+  '전시를 모두 보았어요!\n친구들과 함께 기념사진을 남겨 보세요.',
+  '끝까지 감상해 주어서 고마워요.\n무대에 모여 멋진 자세를 해 보세요!',
+  '오늘의 추억을 사진으로 남겨요.\n하나, 둘, 셋, 찰칵!'
+];
+
+const SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
+const MAX_WORKS = 90, PER_ROOM = 16;
+const $ = id => document.getElementById(id);
+const show = (el, on) => { el.hidden = !on; };
+function say(el, msg) { el.textContent = msg || ''; show(el, !!msg); }
+
+let A, F, auth, db, user;                    // Firebase 로그인 도구, 저장소 도구
+let code = '', info = null, items = [], rev = 0;
+let roster = new Map();                      // 번호 → { owner, cls }
+
+function explain(e) {
+  const c = String(e && e.code || '');
+  if (c.includes('unauthorized-domain')) return 'Firebase의 [Authentication > 설정 > 승인된 도메인]에 ' + location.hostname + ' 주소를 추가해 주세요.';
+  if (c.includes('popup-blocked')) return '로그인 창이 막혔어요. 브라우저의 팝업 차단을 풀고 다시 눌러 주세요.';
+  if (c.includes('operation-not-allowed') || c.includes('configuration-not-found')) return 'Firebase의 [Authentication > 로그인 방법]에서 Google을 켜 주세요.';
+  if (c.includes('api-key')) return 'config.js의 apiKey 값을 다시 확인해 주세요.';
+  if (c.includes('permission-denied')) return '저장하거나 볼 권한이 없어요. 보안 규칙에 선생님 이메일이 있는지 확인해 주세요.';
+  if (c.includes('resource-exhausted')) return '하루 무료 사용량을 다 썼어요. 오후 5시쯤 다시 채워져요.';
+  if (c.includes('not-found')) return '저장소를 찾지 못했어요. Firebase에서 Firestore 데이터베이스를 만들었는지 확인해 주세요.';
+  return '인터넷 연결을 확인하고 다시 해 주세요.' + (c ? ' (' + c + ')' : '');
+}
+
+/* =====================================================================
+   로그인
+   ===================================================================== */
+async function boot() {
+  const cfg = typeof firebaseConfig === 'undefined' ? null : firebaseConfig;
+  if (location.protocol === 'file:') return loginFail('이 화면은 파일을 바로 열면 쓸 수 없어요.\nGitHub Pages에 올린 주소로 열어 주세요.');
+  if (!cfg || !cfg.apiKey || !cfg.projectId) return loginFail('config.js에 Firebase 설정값이 아직 없거나 잘못 들어 있어요.\n설정값을 넣은 config.js를 GitHub에 올린 다음 새로고침 해 주세요.');
+  let app;
+  try {
+    [app, A, F] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore-lite.js')]);
+    const a = app.initializeApp(cfg);
+    auth = A.getAuth(a); auth.languageCode = 'ko'; db = F.getFirestore(a);
+    await auth.authStateReady();
+  } catch (e) { return loginFail(explain(e)); }
+  user = auth.currentUser;
+  if (user && !user.isAnonymous) return enter();
+  askLogin();
+}
+function loginFail(msg) { $('loginText').textContent = ''; say($('loginErr'), msg); }
+function askLogin(err) {
+  show($('login'), true); show($('app'), false); show($('make'), false);
+  $('loginText').textContent = '등록된 선생님의 구글 계정으로 로그인해 주세요.';
+  say($('loginErr'), err); show($('loginBtn'), true);
+}
+$('loginBtn').onclick = async () => {
+  const p = new A.GoogleAuthProvider();
+  p.setCustomParameters({ prompt: 'select_account' });
+  try { user = (await A.signInWithPopup(auth, p)).user; }
+  catch (e) {
+    if (!/popup-closed|cancelled-popup/.test(e.code)) say($('loginErr'), explain(e));
+    return;
+  }
+  say($('loginErr'), ''); show($('loginBtn'), false);
+  $('loginText').textContent = '불러오는 중이에요...';
+  enter();
+};
+$('logout').onclick = async () => { if (await settled()) { await A.signOut(auth); location.href = location.pathname; } };
+
+/* =====================================================================
+   전시 불러오기, 만들기
+   ===================================================================== */
+const exRef = c => F.doc(db, 'exhibitions', c);
+const listRef = c => F.doc(db, 'exhibitions', c, 'lists', 'works');
+const thumbRef = (c, id) => F.doc(db, 'exhibitions', c, 'thumbs', id);
+const imageRef = (c, id) => F.doc(db, 'exhibitions', c, 'images', id);
+
+let mine = [];
+async function enter() {
+  try {
+    const q = await F.getDocs(F.query(F.collection(db, 'exhibitions'), F.where('ownerUid', '==', user.uid)));
+    mine = q.docs.map(d => ({ code: d.id, ...d.data() }));
+    if (mine.length) {
+      const pick = mine.find(m => m.code === location.hash.slice(1)) || mine[0];
+      const snap = await F.getDoc(listRef(pick.code));
+      if (snap.exists()) { items = snap.data().items; rev = snap.data().rev; }
+      code = pick.code; info = pick;
+      await loadRoster();
+    }
+  } catch (e) {
+    if (String(e.code).includes('permission-denied')) {
+      const mail = user.email;
+      await A.signOut(auth);
+      return askLogin(mail + ' 계정은 등록된 선생님이 아니에요.\n다른 계정으로 로그인하거나, 보안 규칙의 이메일 목록을 확인해 주세요.');
+    }
+    return askLogin(explain(e));
+  }
+  show($('login'), false);
+  if (!mine.length) { show($('make'), true); show($('makeCancel'), false); return; }
+  openApp();
+}
+
+function random(n) {                          // 0 이상 n 미만의 고른 무작위 수
+  const b = new Uint32Array(1), top = Math.floor(2 ** 32 / n) * n;
+  do crypto.getRandomValues(b); while (b[0] >= top);
+  return b[0] % n;
+}
+
+$('make').onsubmit = async ev => {
+  ev.preventDefault();
+  const className = $('mClass').value.trim(), title = $('mTitle').value.trim();
+  if (!className || !title) return say($('makeErr'), '반 이름과 전시회 제목을 써 주세요.');
+  $('makeBtn').disabled = true; say($('makeErr'), '');
+  try {
+    let c, done = false;
+    while (!done) {                           // 다른 전시와 겹치지 않는 6자리 코드 찾기
+      c = String(100000 + random(900000));
+      done = await F.runTransaction(db, async tx => {
+        if ((await tx.get(exRef(c))).exists()) return false;
+        tx.set(exRef(c), { ownerUid: user.uid, className, title, guide: GUIDES[0], photozone: PHOTOS[0], createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() });
+        return true;
+      });
+    }
+    go(c);
+  } catch (e) { say($('makeErr'), explain(e)); $('makeBtn').disabled = false; }
+};
+$('makeCancel').onclick = () => { show($('make'), false); show($('app'), true); };
+function go(c) { location.hash = c; location.reload(); }
+
+function openApp() {
+  show($('make'), false); show($('app'), true);
+  history.replaceState(null, '', '#' + code);
+  items.forEach(w => addCard(w)); layout();
+  document.querySelectorAll('[data-info]').forEach(el => {
+    el.value = info[el.dataset.info] || '';
+    el.oninput = () => { info[el.dataset.info] = el.value; infoEdit++; drawHead(); later(); };
+  });
+  fillExamples($('sGuide'), GUIDES, $('iGuide')); fillExamples($('sPhoto'), PHOTOS, $('iPhoto'));
+  mine.forEach(m => $('switch').add(new Option(m.className + ' · ' + m.title + ' (' + m.code + ')', m.code, false, m.code === code)));
+  $('rCount').value = 27;
+  drawHead(); drawRoster(); openTab('tWorks'); status();
+}
+function fillExamples(sel, list, area) {
+  sel.add(new Option('예시 문구에서 고르기', ''));
+  list.forEach((t, i) => sel.add(new Option(t.replace(/\n/g, ' '), i)));
+  sel.onchange = () => { if (sel.value !== '') { area.value = list[sel.value]; area.oninput(); sel.value = ''; } };
+}
+function drawHead() { $('hTitle').textContent = info.className + ' · ' + info.title; }
+function openTab(id) {
+  document.querySelectorAll('nav button').forEach(b => {
+    b.setAttribute('aria-selected', b.dataset.tab === id);
+    show($(b.dataset.tab), b.dataset.tab === id);
+  });
+  if (id === 'tQr') drawPoster();
+}
+document.querySelectorAll('nav button').forEach(b => { b.onclick = () => openTab(b.dataset.tab); });
+
+$('preview').onclick = async () => {
+  const w = window.open('about:blank', '_blank');       // 먼저 열어 두어야 팝업 차단에 걸리지 않음
+  if (await flush()) { if (w) w.location = hallUrl(); else location.href = hallUrl(); }
+  else if (w) w.close();
+};
+$('newEx').onclick = async () => { if (await settled()) { $('mClass').value = info.className; show($('app'), false); show($('make'), true); show($('makeCancel'), true); } };
+$('switch').onchange = async () => { if (await settled()) go($('switch').value); else $('switch').value = code; };
+$('reload').onclick = () => { left = true; location.reload(); };
+
+/* =====================================================================
+   저장 (한 번에 하나씩 차례대로, 다른 창과 겹치면 멈춤)
+   ===================================================================== */
+let chain = Promise.resolve(), running = 0, uploading = false, stuck = false, left = false, problem = '';
+let workEdit = 0, workSaved = 0, infoEdit = 0, infoSaved = 0, timer = 0;
+const dirty = () => workEdit > workSaved || infoEdit > infoSaved;
+
+function queue(fn) {
+  running++; status();
+  const p = chain.then(fn);
+  chain = p.catch(() => {}).then(() => { running--; status(); });
+  return p;
+}
+/* 작품 목록 저장. change: 지금 목록 → 새 목록, extra: 그림도 함께 저장하거나 지우기 */
+function commit(change, extra) {
+  return queue(async () => {
+    if (stuck) throw { code: 'conflict' };
+    const upto = workEdit, next = change(items).map(w => ({ ...w })), tag = random(1e9) + 1;
+    await F.runTransaction(db, async tx => {
+      const s = await tx.get(listRef(code));
+      if (s.exists() && s.data().tag === tag) return;          // 이미 저장됐는데 답장만 못 받은 경우
+      if ((s.exists() ? s.data().rev : 0) !== rev) throw { code: 'conflict' };
+      tx.set(listRef(code), { items: next, rev: rev + 1, tag });
+      if (extra) extra(tx);
+    }).catch(e => {
+      if (e.code === 'conflict') { stuck = true; show($('conflict'), true); scrollTo(0, 0); }
+      throw e;
+    });
+    rev++; workSaved = Math.max(workSaved, upto); problem = '';
+    items = change(items);                    // 저장하는 동안 쓴 글은 그대로 두고 목록만 바꿈
+  });
+}
+function saveInfo() {
+  return queue(async () => {
+    const upto = infoEdit, d = { updatedAt: F.serverTimestamp() };
+    document.querySelectorAll('[data-info]').forEach(el => { d[el.dataset.info] = el.value.trim(); });
+    if (!d.title) d.title = '작품 전시회';
+    await F.updateDoc(exRef(code), d);
+    infoSaved = upto; problem = '';
+  });
+}
+function later() { clearTimeout(timer); timer = setTimeout(flush, 1000); status(); }
+async function flush() {                      // 밀린 내용을 모두 저장. 성공하면 true
+  clearTimeout(timer);
+  try {
+    if (workEdit > workSaved) await commit(l => l);
+    if (infoEdit > infoSaved) await saveInfo();
+    await chain;
+    return true;
+  } catch (e) {
+    problem = e.code === 'conflict' ? '저장하지 못했어요' : '저장하지 못했어요. ' + explain(e);
+    if (!stuck) timer = setTimeout(flush, 8000);      // 잠시 뒤 자동으로 다시 저장
+    status();
+    return false;
+  }
+}
+async function settled() {
+  if (uploading) { alert('그림을 올리는 중이에요. 끝난 다음에 해 주세요.'); return false; }
+  if (await flush()) return true;
+  return confirm('아직 저장하지 못한 내용이 있어요. 그래도 나갈까요?') && (left = true);
+}
+function status() {
+  const s = $('state');
+  s.className = problem ? 'bad' : running || dirty() ? 'busy' : '';
+  s.textContent = problem || (running || dirty() ? '저장 중...' : '모두 저장됨');
+}
+addEventListener('beforeunload', e => { if (!left && (uploading || running || dirty())) e.preventDefault(); });
+
+/* =====================================================================
+   작품 카드
+   ===================================================================== */
+const cards = new Map(), heads = [];
+const seen = new IntersectionObserver(es => es.forEach(e => {      // 화면에 보일 때만 그림 불러오기
+  if (!e.isIntersecting) return;
+  seen.unobserve(e.target); loadPic(e.target.dataset.id);
+}), { rootMargin: '300px' });
+
+function el(tag, props, ...kids) { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; }
+const workOf = id => items.find(w => w.id === id);
+
+function addCard(w, blob) {
+  const id = w.id;
+  const field = (key, name, max, tag) => {
+    const f = el(tag || 'input', { value: w[key], maxLength: max, placeholder: name });
+    f.setAttribute('aria-label', name);
+    f.oninput = () => { workOf(id)[key] = f.value; workEdit++; later(); };
+    return f;
+  };
+  const num = el('input', { type: 'number', min: 1, title: '번호를 바꾸면 그 자리로 옮겨요' });
+  num.setAttribute('aria-label', '작품 번호');
+  num.onchange = () => move(id, Number(num.value) - 1);
+  const by = d => () => move(id, items.findIndex(x => x.id === id) + d);
+  const up = el('button', { textContent: '▲', title: '앞으로', onclick: by(-1) }), dn = el('button', { textContent: '▼', title: '뒤로', onclick: by(1) });
+  up.setAttribute('aria-label', '앞으로 옮기기'); dn.setAttribute('aria-label', '뒤로 옮기기');
+  const card = el('div', { className: 'work' },
+    el('div', { className: 'ord' }, '작품', num, el('span', { textContent: '번' }), up, dn),
+    el('div', { className: 'pic' }),
+    field('title', '작품 제목', 40), field('artist', '작가 이름', 20), field('desc', '작품 설명', 500, 'textarea'),
+    el('div', { className: 'acts' },
+      el('button', { textContent: '돌리기', onclick: () => rotate(id) }),
+      el('button', { textContent: '그림 바꾸기', onclick: () => { replaceId = id; $('oneFile').click(); } }),
+      el('button', { textContent: '지우기', className: 'danger', onclick: () => remove(id) })));
+  card.dataset.id = id; card.num = num;
+  cards.set(id, card);
+  if (blob) setPic(id, blob); else seen.observe(card);
+}
+function setPic(id, blob) {
+  const card = cards.get(id); if (!card) return;
+  const box = card.querySelector('.pic'), img = el('img', { alt: '', src: URL.createObjectURL(blob) });
+  img.onload = () => URL.revokeObjectURL(img.src);
+  box.replaceChildren(img);
+}
+async function readBlob(ref) {
+  const s = await F.getDoc(ref);
+  if (!s.exists()) throw { code: 'missing' };
+  return new Blob([s.data().data.toUint8Array()], { type: 'image/jpeg' });
+}
+async function loadPic(id) {
+  try { setPic(id, await readBlob(thumbRef(code, id))); }
+  catch (e) {
+    const c = cards.get(id);
+    if (c) c.querySelector('.pic').replaceChildren(el('button', { textContent: '그림 다시 불러오기', onclick: () => loadPic(id) }));
+  }
+}
+function layout() {                           // 순서대로 놓기 (바뀐 것만 움직여서 글 쓰는 중에도 방해하지 않음)
+  const want = [];
+  items.forEach((w, i) => {
+    if (i % PER_ROOM === 0) {
+      const r = i / PER_ROOM;
+      heads[r] = heads[r] || el('div', { className: 'room' }, el('h2', { textContent: '전시실 ' + (r + 1) }));
+      want.push(heads[r]);
+    }
+    const c = cards.get(w.id);
+    if (document.activeElement !== c.num || Number(c.num.value) !== i + 1) c.num.value = i + 1;
+    want.push(c);
+  });
+  let at = $('works').firstChild;
+  want.forEach(n => { if (n === at) at = at.nextSibling; else $('works').insertBefore(n, at); });
+  while (at) { const x = at.nextSibling; at.remove(); at = x; }
+  $('cnt').textContent = items.length;
+}
+function move(id, to) {
+  const from = items.findIndex(w => w.id === id);
+  to = Math.max(0, Math.min(items.length - 1, Math.round(to) || 0));
+  if (to !== from) { const next = items.slice(); next.splice(to, 0, next.splice(from, 1)[0]); items = next; workEdit++; later(); }
+  layout();
+}
+async function work(id, fn) {                 // 카드 하나를 잠그고 일하기
+  const card = cards.get(id);
+  card.classList.add('wait'); say($('upErr'), '');
+  try { await fn(); }
+  catch (e) { if (e.code !== 'conflict') alert(e.code === 'badimage' ? '이 그림은 열 수 없어요. JPG나 PNG로 바꾸어 올려 주세요.' : explain(e)); }
+  card.classList.remove('wait');
+}
+function remove(id) {
+  const w = workOf(id);
+  if (!confirm("'" + (w.title || '제목 없는 작품') + "'을(를) 지울까요? 되돌릴 수 없어요.")) return;
+  work(id, async () => {
+    await commit(l => l.filter(x => x.id !== id), tx => { tx.delete(thumbRef(code, id)); tx.delete(imageRef(code, id)); });
+    cards.delete(id); layout();
+  });
+}
+
+/* =====================================================================
+   그림 줄이기, 올리기
+   ===================================================================== */
+async function openImage(blob) {
+  const url = URL.createObjectURL(blob), img = new Image();
+  img.src = url;
+  try { await img.decode(); if (!img.naturalWidth) throw 0; }
+  catch (e) { throw { code: 'badimage' }; }
+  finally { URL.revokeObjectURL(url); }
+  return img;
+}
+function draw(src, w, h, long, turn) {        // 긴 변을 long에 맞춰 줄여 그리기 (turn: 오른쪽으로 90도)
+  const k = Math.min(1, long / Math.max(w, h)), dw = Math.max(1, Math.round(w * k)), dh = Math.max(1, Math.round(h * k));
+  const c = el('canvas', turn ? { width: dh, height: dw } : { width: dw, height: dh }), g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  if (turn) { g.translate(dh, 0); g.rotate(Math.PI / 2); }
+  g.drawImage(src, 0, 0, dw, dh);
+  return c;
+}
+async function jpeg(c, limit) {               // 정한 용량 안에 들어올 때까지 조금씩 줄이기
+  for (;;) {
+    for (const q of [0.86, 0.78, 0.7, 0.6, 0.5]) {
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+      if (!b) throw { code: 'badimage' };
+      if (b.size <= limit) return b;
+    }
+    c = draw(c, c.width, c.height, Math.max(c.width, c.height) * 0.85);
+  }
+}
+async function prepare(blob, turn) {
+  const img = await openImage(blob);
+  const big = draw(img, img.naturalWidth, img.naturalHeight, 1280, turn);
+  const full = await jpeg(big, 250000), thumb = await jpeg(draw(big, big.width, big.height, 768), 90000);
+  const bytes = async b => F.Bytes.fromUint8Array(new Uint8Array(await b.arrayBuffer()));
+  return { w: big.width, h: big.height, thumb, fullBytes: await bytes(full), thumbBytes: await bytes(thumb) };
+}
+const putPics = (id, p) => tx => { tx.set(imageRef(code, id), { data: p.fullBytes }); tx.set(thumbRef(code, id), { data: p.thumbBytes }); };
+
+function fromName(name) {                     // 파일 이름에서 작가와 제목 찾기
+  let s = name.normalize('NFC').replace(/\.[^.]*$/, '').trim();
+  const auto = /^(img|dsc|dscn|dcim|pxl|mvimg|image|photo|picture|screenshot|kakaotalk(_photo)?|snow|scan|사진|이미지|스크린샷|캡처|화면 캡처)([\s_\-(]*\d.*|[\s_-]*)$/i;
+  if (auto.test(s) || !/[^\d\s_\-().]/.test(s) || /^[0-9a-f-]{20,}$/i.test(s)) return { title: '', artist: '' };   // 카메라가 붙인 이름
+  s = s.replace(/^\d+[\s_.\-)]+/, '');         // 맨 앞의 순서 번호는 빼기
+  const i = s.indexOf('_');
+  return i < 1 ? { title: s.slice(0, 40), artist: '' }
+    : { artist: s.slice(0, i).trim().slice(0, 20), title: s.slice(i + 1).replace(/_/g, ' ').trim().slice(0, 40) };
+}
+
+async function upload(list) {
+  if (uploading || stuck) return;
+  let files = [...list].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name));
+  files.sort((a, b) => a.name.normalize('NFC').localeCompare(b.name.normalize('NFC'), 'ko', { numeric: true }));
+  if (!files.length) return list.length ? say($('upErr'), '그림 파일이 없어요. JPG나 PNG 파일을 골라 주세요.') : undefined;
+  const bad = [], room = MAX_WORKS - items.length;
+  let note = '';
+  if (files.length > room) { note = '작품은 ' + MAX_WORKS + '점까지 올릴 수 있어서 ' + (files.length - room) + '장은 올리지 않았어요.'; files = files.slice(0, room); }
+  uploading = true; $('pick').disabled = true; say($('upErr'), ''); show($('upBox'), true);
+  let ok = 0;
+  for (let i = 0; i < files.length; i++) {
+    $('upText').textContent = files.length + '장 중 ' + (i + 1) + '장째 올리는 중이에요. 이 창을 닫지 마세요.';
+    $('prog').firstChild.style.width = i / files.length * 100 + '%';
+    try {
+      const p = await prepare(files[i]);
+      const w = { id: 'w' + [...crypto.getRandomValues(new Uint8Array(9))].map(x => x.toString(16).padStart(2, '0')).join(''), ...fromName(files[i].name), desc: '', w: p.w, h: p.h };
+      await commit(l => [...l, w], putPics(w.id, p));
+      addCard(w, p.thumb); layout(); ok++;
+    } catch (e) {
+      if (e.code === 'badimage') { bad.push(files[i].name.normalize('NFC') + ' (열 수 없는 그림)'); continue; }
+      if (e.code !== 'conflict') note = explain(e);
+      files.slice(i).forEach(f => bad.push(f.name.normalize('NFC')));
+      break;
+    }
+  }
+  uploading = false; $('pick').disabled = false;
+  $('prog').firstChild.style.width = '100%';
+  $('upText').textContent = ok + '장을 올렸어요.';
+  say($('upErr'), [note, bad.length ? '올리지 못한 그림 ' + bad.length + '장:\n' + bad.join('\n') : ''].filter(Boolean).join('\n'));
+}
+$('pick').onclick = () => $('files').click();
+$('files').onchange = () => { const l = [...$('files').files]; $('files').value = ''; upload(l); };
+addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.toggle('over', $('drop').contains(e.target)); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+addEventListener('drop', e => {
+  e.preventDefault(); $('drop').classList.remove('over');
+  if ($('drop').contains(e.target)) upload(e.dataTransfer.files);
+});
+
+let replaceId = null;
+function newPic(id, getBlob, turn) {
+  work(id, async () => {
+    const p = await prepare(await getBlob(), turn);
+    await commit(l => l.map(x => x.id === id ? { ...x, w: p.w, h: p.h } : x), putPics(id, p));
+    setPic(id, p.thumb);
+  });
+}
+$('oneFile').onchange = () => { const f = $('oneFile').files[0]; $('oneFile').value = ''; if (f) newPic(replaceId, async () => f); };
+const rotate = id => newPic(id, () => readBlob(imageRef(code, id)), true);
+
+/* =====================================================================
+   전시 지우기
+   ===================================================================== */
+$('delEx').onclick = async () => {
+  if (uploading) return alert('그림을 올리는 중이에요. 끝난 다음에 해 주세요.');
+  const t = prompt("'" + info.title + "' 전시와 작품 " + items.length + '점을 모두 지워요. 되돌릴 수 없어요.\n정말 지우려면 전시관 코드 ' + code + ' 를 입력하세요.');
+  if (t === null) return;
+  if (t.trim() !== code) return alert('코드가 달라서 지우지 않았어요.');
+  clearTimeout(timer);
+  try {
+    await queue(async () => {
+      const s = await F.getDoc(listRef(code));               // 다른 창에서 올린 작품까지 빠짐없이 지우기
+      const all = s.exists() ? s.data().items : [];
+      for (let i = 0; i < all.length; i += 8) {              // 그림을 나누어 지우고
+        const p = F.writeBatch(db);
+        all.slice(i, i + 8).forEach(w => { p.delete(thumbRef(code, w.id)); p.delete(imageRef(code, w.id)); });
+        await p.commit();
+      }
+      const b = F.writeBatch(db);                            // 목록과 전시는 마지막에 지우기
+      b.delete(listRef(code)); b.delete(exRef(code));
+      await b.commit();
+    });
+    left = true; location.hash = ''; location.reload();
+  } catch (e) { alert('지우지 못했어요. ' + explain(e)); }
+};
+
+/* =====================================================================
+   학생 입장 번호
+   ===================================================================== */
+async function loadRoster() {
+  const q = await F.getDocs(F.collection(db, 'roster'));
+  roster = new Map(q.docs.map(d => [d.id, d.data()]));
+}
+const myNums = () => [...roster].filter(([, v]) => v.owner === user.uid).map(([n]) => n).sort();
+function drawRoster() {
+  const l = myNums();
+  $('rCnt').textContent = l.length + '개';
+  $('nums').replaceChildren(...l.map(n => el('button', { textContent: n, title: '지우기', onclick: () => delNums([n], n + '번을 지울까요? 지우면 이 번호로 들어올 수 없어요.') })));
+  $('rClear').disabled = !l.length;
+}
+async function addNums(list) {
+  const b = F.writeBatch(db);
+  list.forEach(n => b.set(F.doc(db, 'roster', n), { owner: user.uid, cls: info.className.trim() }));
+  await b.commit();
+  list.forEach(n => roster.set(n, { owner: user.uid, cls: info.className.trim() }));
+  drawRoster();
+}
+async function delNums(list, ask) {
+  if (!confirm(ask)) return;
+  try {
+    const b = F.writeBatch(db);
+    list.forEach(n => b.delete(F.doc(db, 'roster', n)));
+    await b.commit();
+    list.forEach(n => roster.delete(n)); drawRoster();
+  } catch (e) { alert('지우지 못했어요. ' + explain(e)); }
+}
+$('rClear').onclick = () => { const l = myNums(); delNums(l, '우리 반 번호 ' + l.length + '개를 모두 지울까요? 되돌릴 수 없어요.'); };
+
+$('rMake').onclick = async () => {
+  const n = Math.round(Number($('rCount').value)), have = myNums().length;
+  if (!(n >= 1 && n <= 40)) return alert('학생 수를 1에서 40 사이로 써 주세요.');
+  if (have && !confirm('이미 번호가 ' + have + '개 있어요. ' + n + '개를 더 만들까요?')) return;
+  $('rMake').disabled = true;
+  try {
+    await loadRoster();                       // 다른 반 번호와 겹치지 않게 최신 목록 확인
+    const made = new Set();
+    while (made.size < n) { const x = String(1000 + random(9000)); if (!roster.has(x)) made.add(x); }
+    await addNums([...made]);
+    save(new Blob(['﻿순서,입장번호,이름\r\n' + [...made].map((x, i) => (i + 1) + ',' + x + ',').join('\r\n') + '\r\n'], { type: 'text/csv' }), '입장번호 ' + info.className + '.csv');
+  } catch (e) { alert('번호를 만들지 못했어요. ' + explain(e)); }
+  $('rMake').disabled = false;
+};
+
+function findNums(text) {                     // CSV에서 4자리 번호 칸만 골라내기
+  const rows = text.replace(/^﻿/, '').split(/\r\n|\n|\r/).filter(l => l.trim())
+    .map(l => l.split(/[,;\t]/).map(c => c.trim().replace(/^="?|^"|"$/g, '').trim()));
+  const four = /^\d{4}$/;
+  let start = 0, col = -1;
+  for (let r = 0; r < Math.min(5, rows.length) && col < 0; r++) {
+    col = rows[r].findIndex(c => /입장\s*번호/.test(c));
+    if (col >= 0) start = r + 1;
+  }
+  if (col < 0) {
+    const cols = new Set();
+    rows.forEach(r => r.forEach((c, i) => { if (four.test(c)) cols.add(i); }));
+    if (cols.size !== 1) return { error: cols.size ? "4자리 숫자 칸이 여러 개예요. 번호 칸의 제목을 '입장번호'로 바꾸고 다시 올려 주세요." : '4자리 번호를 찾지 못했어요.' };
+    col = [...cols][0];
+  }
+  const good = new Set(), wrong = [], twice = [];
+  rows.slice(start).forEach(r => {
+    const c = r[col] || '';
+    if (four.test(c)) { if (good.has(c)) twice.push(c); good.add(c); }
+    else if (/\d/.test(c)) wrong.push(c);
+  });
+  return good.size || wrong.length ? { good: [...good], wrong, twice } : { error: '4자리 번호를 찾지 못했어요.' };
+}
+$('rPick').onclick = () => $('rFile').click();
+$('rFile').onchange = async () => {
+  const f = $('rFile').files[0]; $('rFile').value = '';
+  if (!f) return;
+  try {
+    const buf = await f.arrayBuffer();
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('euc-kr').decode(buf); }   // 엑셀에서 저장한 한글 파일
+    if (text.startsWith('PK')) return alert('엑셀 파일이에요. 엑셀에서 [다른 이름으로 저장 > CSV]로 저장한 다음 올려 주세요.');
+    const r = findNums(text);
+    if (r.error) return alert(r.error);
+    await loadRoster();
+    const fresh = r.good.filter(n => !roster.has(n)), other = r.good.filter(n => roster.has(n) && roster.get(n).owner !== user.uid);
+    const had = r.good.length - fresh.length - other.length;
+    const msg = [
+      '새로 저장할 번호: ' + fresh.length + '개',
+      had ? '이미 저장된 번호: ' + had + '개' : '',
+      other.length ? '다른 반과 겹쳐서 저장할 수 없는 번호: ' + other.join(', ') : '',
+      r.twice.length ? '파일 안에 두 번 나온 번호: ' + r.twice.join(', ') : '',
+      r.wrong.length ? '4자리가 아닌 번호: ' + r.wrong.slice(0, 10).join(', ') : ''
+    ].filter(Boolean).join('\n');
+    if (!fresh.length) return alert(msg);
+    if (fresh.length > 60) return alert('번호가 ' + fresh.length + '개나 있어요. 우리 반 명단이 맞는지 확인해 주세요. (한 번에 60개까지)');
+    if (confirm(msg + '\n\n저장할까요?')) await addNums(fresh);
+  } catch (e) { alert('저장하지 못했어요. ' + explain(e)); }
+};
+
+/* =====================================================================
+   QR 안내지
+   ===================================================================== */
+const hallUrl = () => new URL('./#' + code, location.href.split('#')[0]).href;
+function save(blob, name) {
+  const a = el('a', { href: URL.createObjectURL(blob), download: name.replace(/[\\/:*?"<>|]/g, ' ') });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+function drawPoster() {
+  const c = $('poster'), g = c.getContext('2d'), W = c.width, font = '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+  const line = (t, y, size, color, bold) => {
+    do g.font = (bold ? 'bold ' : '') + size + 'px ' + font; while (g.measureText(t).width > W - 100 && (size -= 2) > 20);
+    g.fillStyle = color; g.fillText(t, W / 2, y);
+  };
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  line(info.className, 90, 46, '#86682f', true);
+  line(info.title, 170, 72, '#35302d', true);
+  const qr = qrcode(0, 'M'); qr.addData(hallUrl()); qr.make();
+  const n = qr.getModuleCount(), s = Math.floor(680 / (n + 8)), x0 = Math.round((W - s * n) / 2), y0 = 250 + Math.round((680 - s * n) / 2);
+  g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) g.fillRect(x0 + k * s, y0 + r * s, s, s);
+  line('전시관 코드', 985, 38, '#6b645f');
+  line(code.slice(0, 3) + ' ' + code.slice(3), 1070, 104, '#c0392b', true);
+  $('qCode').textContent = code; $('addr').textContent = hallUrl();
+  show($('qWarn'), /^(localhost|127\.|192\.168\.)/.test(location.hostname));
+}
+$('qSave').onclick = () => $('poster').toBlob(b => save(b, '전시관 QR ' + info.className + '.png'), 'image/png');
+$('qCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(hallUrl()); $('qCopy').textContent = '복사했어요'; }
+  catch (e) { prompt('아래 주소를 복사하세요.', hallUrl()); }
+  setTimeout(() => { $('qCopy').textContent = '주소 복사'; }, 2000);
+};
+
+boot();
+</script>
+</body>
+</html>
