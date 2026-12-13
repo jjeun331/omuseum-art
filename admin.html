@@ -493,7 +493,7 @@ function layout() {                           // 순서대로 놓기 (바뀐 것
   items.forEach((w, i) => {
     if (i % PER_ROOM === 0) {
       const r = i / PER_ROOM;
-      heads[r] = heads[r] || el('div', { className: 'room' }, el('h2', { textContent: '전시실 ' + (r + 1) }));
+      heads[r] = heads[r] || el('div', { className: 'room' }, el('h2', { textContent: (r + 1) + '전시실' }));
       want.push(heads[r]);
     }
     const c = cards.get(w.id);

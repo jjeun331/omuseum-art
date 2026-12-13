@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 우리 학년 작품 전시관 v0.3.2 학생용 ('Good idea' 전구, 2시간 뒤 자동으로 나가기, 처음 안내창 그림을 나무 액자와 하트로 바꿈, 선생님이 올린 작품 불러오기, 방별 불러오기. 학생 입장은 v0.4부터) -->
+<!-- 우리 학년 작품 전시관 v0.3.3 학생용 (목록으로 빨리 가기, 로그아웃 단추, 'Good idea' 전구, 2시간 뒤 자동으로 나가기, 처음 안내창 그림을 나무 액자와 하트로 바꿈, 선생님이 올린 작품 불러오기, 방별 불러오기. 학생 입장은 v0.4부터) -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -24,7 +24,7 @@
     top: calc(env(safe-area-inset-top, 0px) + 10px);
     left: calc(env(safe-area-inset-left, 0px) + 12px);
     background: rgba(0,0,0,.45); border-radius: 12px; padding: 8px 14px;
-    max-width: calc(100vw - 230px);
+    max-width: calc(100vw - 280px);
   }
   #hudTitle { font-size: 15px; font-weight: bold; }
   #hudRoom { font-size: 13px; opacity: .9; margin-top: 2px; }
@@ -53,14 +53,47 @@
     text-align: right; line-height: 1.5; opacity: 0; transition: opacity .6s;
   }
 
-  /* 시점 바꾸기 단추 (오른쪽 위) */
-  #viewBtn {
-    position: fixed; display: none; touch-action: none; cursor: pointer;
+  /* 오른쪽 위 단추: 목록, 로그아웃 */
+  #topBtns {
+    position: fixed; display: none; gap: 8px;
     top: calc(env(safe-area-inset-top, 0px) + 10px);
     right: calc(env(safe-area-inset-right, 0px) + 12px);
-    min-height: 48px; padding: 0 16px; border: 0; border-radius: 12px;
-    background: rgba(0,0,0,.45); color: #fff; font: bold 15px/1 inherit; font-family: inherit; white-space: nowrap;
   }
+  #topBtns button {
+    display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; cursor: pointer; touch-action: none;
+    background: rgba(0,0,0,.45); color: #fff; font-family: inherit; font-size: 16px; font-weight: bold; line-height: 1; white-space: nowrap;
+  }
+  #topBtns button:active { background: rgba(0,0,0,.6); }
+  #topBtns svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* 목록 (빨리 가기) */
+  #menu { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 6; display: none; background: rgba(40,34,30,.25); }
+  .mPanel {
+    position: absolute; top: calc(env(safe-area-inset-top, 0px) + 66px); right: calc(env(safe-area-inset-right, 0px) + 12px);
+    width: min(300px, calc(100vw - 24px)); max-height: calc(100% - env(safe-area-inset-top, 0px) - 78px); box-sizing: border-box;
+    background: #fff; color: #35302d; border-radius: 20px; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  .mHead { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 8px 20px; }
+  .mHead h2 { margin: 0; font-size: 20px; }
+  #mClose { height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: rgba(53,48,45,.78); color: #fff; font-family: inherit; font-size: 16px; font-weight: bold; cursor: pointer; touch-action: none; }
+  #mList { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; padding: 4px 16px 16px; }
+  .mPlaces { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #mList button {
+    width: 100%; min-height: 52px; box-sizing: border-box; padding: 8px 10px; border: 2px solid #e6dccb; border-radius: 14px; background: #fff;
+    color: #35302d; font-family: inherit; font-size: 18px; font-weight: bold; line-height: 1.3; text-align: center; cursor: pointer; touch-action: pan-y;
+  }
+  #mList button:active { background: #f6efe3; }
+  #mList button.photo { border-color: #c0392b; color: #c0392b; }
+
+  /* 로그아웃 확인 */
+  #bye { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 8; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(70,64,68,.55); }
+  .bCard { width: 100%; max-width: 380px; box-sizing: border-box; padding: 28px 24px 22px; border-radius: 28px; background: #fff; color: #35302d; text-align: center; box-shadow: 0 6px 0 #ddd5c9, 0 16px 40px rgba(0,0,0,.35); }
+  .bCard h2 { margin: 0 0 8px; font-size: 23px; }
+  .bCard p { margin: 0 0 20px; font-size: 17px; line-height: 1.5; word-break: keep-all; }
+  .bBtns { display: flex; gap: 10px; }
+  .bBtns button { flex: 1; height: 54px; border-radius: 27px; font-family: inherit; font-size: 18px; font-weight: bold; cursor: pointer; touch-action: none; }
+  #byeNo { border: 2px solid #d3bd9c; background: #fffdf8; color: #4a4644; }
+  #byeYes { border: 2px solid #a33c28; background: #c2492f; color: #fff; }
 
   /* 작품 앞에 서면 나오는 안내 */
   #near {
@@ -221,7 +254,23 @@
 <div id="hud"><div id="hudTitle"></div><div id="hudRoom"></div></div>
 <div id="joy"><div id="knob"></div></div>
 <div id="tip">왼쪽 동그라미: 걷기<br>화면을 밀기: 둘러보기</div>
-<button id="viewBtn" type="button"></button>
+<div id="topBtns">
+  <button id="menuBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".6"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>목록</button>
+  <button id="outBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8M10 12h10M16.5 8.5 20 12l-3.5 3.5"/></svg>로그아웃</button>
+</div>
+<div id="menu" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="mPanel">
+    <div class="mHead"><h2 id="mTitle">어디로 갈까요?</h2><button id="mClose" type="button">닫기 ✕</button></div>
+    <div id="mList"></div>
+  </div>
+</div>
+<div id="bye" role="dialog" aria-modal="true" aria-labelledby="byeTitle">
+  <div class="bCard">
+    <h2 id="byeTitle">로그아웃할까요?</h2>
+    <p>전시관에서 나가요.<br>작품은 다음에 또 볼 수 있어요.</p>
+    <div class="bBtns"><button id="byeNo" type="button">취소</button><button id="byeYes" type="button">로그아웃</button></div>
+  </div>
+</div>
 <button id="near" type="button">
   <span class="txt"><span id="nearTitle"></span><span id="nearArtist"></span></span>
   <span class="go">자세히 보기</span>
@@ -708,7 +757,7 @@
     addBox(g, HW - 0.02, HW, 0, 0.09, zF, z0, skirtMat, false);
 
     /* 입구 위 이름표 */
-    var label = isLast ? '포토존' : '전시실 ' + (idx + 1);
+    var label = isLast ? '포토존' : (idx + 1) + '전시실';
     var labelTex = textTexture(512, 128, function (c, w, h) {
       c.fillStyle = '#2b2b2b'; c.fillRect(0, 0, w, h);
       c.fillStyle = '#fff'; c.font = 'bold 64px ' + FONT;
@@ -784,30 +833,44 @@
   }
 
   /* 작가 이름 벽 그리기: 이름 수에 맞춰 줄 수와 글자 크기가 자동으로 바뀝니다 */
-  function drawArtistWall(g, w, h, names) {
+  function drawArtistWall(g, w, h, rooms) {        // rooms: 전시실마다 작가 이름 목록
     g.clearRect(0, 0, w, h);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = '#4a4644';
     g.font = 'bold 112px ' + FONT; g.fillText('참여 작가', w / 2, 90);
     g.font = '58px ' + FONT; g.fillText('(Artist)', w / 2, 188);
-    if (!names.length) return;
-    var top = 270, areaH = h - top - 20, areaW = w - 40;
-    g.font = '100px ' + FONT;
-    var widest = 300;
-    names.forEach(function (n) { widest = Math.max(widest, Math.min(620, g.measureText(n).width)); });
-    var best = { size: 0, cols: 1 };
-    for (var cols = 1; cols <= 8; cols++) {
-      var rowsTry = Math.ceil(names.length / cols);
-      var s = Math.min(92, areaH / rowsTry / 1.45, areaW / cols * 0.86 / widest * 100);
-      if (s > best.size) best = { size: s, cols: cols };
+    rooms = rooms.filter(function (r) { return r.names.length; });
+    if (!rooms.length) return;
+    var top = 262, areaH = h - top - 16, areaW = w - 60;
+    g.font = '600 100px ' + FONT;
+    var widest = 200;
+    rooms.forEach(function (r) { r.names.forEach(function (n) { widest = Math.max(widest, Math.min(560, g.measureText(n).width)); }); });
+    g.font = 'bold 100px ' + FONT;
+    var labelW = g.measureText(rooms[rooms.length - 1].no + '전시실').width;
+    var s, L, colW, cols, total;                    // 글자 크기를 줄여 가며 벽 안에 다 들어가는 크기 찾기
+    for (s = 80; s >= 18; s -= 2) {
+      L = labelW * s / 100 + s * 0.9; colW = widest * s / 100 + s * 0.9;
+      cols = Math.max(1, Math.floor((areaW - L + s * 0.9) / colW));
+      total = 0;
+      rooms.forEach(function (r) { total += Math.ceil(r.names.length / cols) * s * 1.35; });
+      total += (rooms.length - 1) * s * 0.7;
+      if (total <= areaH) break;
     }
-    var rows = Math.ceil(names.length / best.cols);
-    var rowH = Math.min(areaH / rows, best.size * 1.9), colW = Math.min(areaW / best.cols, best.size * widest / 100 * 1.7);
-    names.forEach(function (n, i) {
-      var r = Math.floor(i / best.cols), inRow = Math.min(best.cols, names.length - r * best.cols);
-      var x = w / 2 + ((i % best.cols) - (inRow - 1) / 2) * colW;
-      g.font = '600 ' + best.size + 'px ' + FONT;
-      g.fillText(n, x, top + rowH * (r + 0.5), colW * 0.92);
+    var most = 0;
+    rooms.forEach(function (r) { most = Math.max(most, Math.min(cols, r.names.length)); });
+    var left = (w - (L + most * colW - s * 0.9)) / 2, y = top + (areaH - total) / 2 + s * 0.675;
+    g.textAlign = 'left';
+    rooms.forEach(function (r, k) {
+      if (k) {                                        // 전시실 사이 구분선
+        g.fillStyle = '#e2d6c2'; g.fillRect(left, y - s * 1.0, L + most * colW - s * 0.9, Math.max(2, s * 0.05));
+      }
+      g.fillStyle = '#a5844b'; g.font = 'bold ' + s + 'px ' + FONT;
+      g.fillText(r.no + '전시실', left, y);
+      g.fillStyle = '#4a4644'; g.font = '600 ' + s + 'px ' + FONT;
+      r.names.forEach(function (n, i) {
+        g.fillText(n, left + L + (i % cols) * colW, y + Math.floor(i / cols) * s * 1.35, colW - s * 0.6);
+      });
+      y += Math.ceil(r.names.length / cols) * s * 1.35 + s * 0.7;
     });
   }
 
@@ -1047,7 +1110,10 @@
     frame(-12.6, 2.4, 2.4, 3.6, trim);
     home();
     var aw = document.createElement('canvas'); aw.width = 1536; aw.height = 1296;
-    drawArtistWall(aw.getContext('2d'), aw.width, aw.height, collectArtists(artworks));
+    var byRoom = [];                                      // 전시실마다 그 방에 작품이 걸린 작가
+    for (var ri = 0; ri * WORKS_PER_ROOM < artworks.length; ri++) byRoom.push({ no: ri + 1, names: collectArtists(artworks.slice(ri * WORKS_PER_ROOM, (ri + 1) * WORKS_PER_ROOM))
+      .sort(function (a, b) { return a.localeCompare(b, 'ko', { numeric: true }); }) });   // 가나다순
+    drawArtistWall(aw.getContext('2d'), aw.width, aw.height, byRoom);
     var awTex = canvasTexture(aw, true);
     awTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     add(new THREE.PlaneGeometry(6.2, 5.23), new THREE.MeshBasicMaterial({ map: awTex, transparent: true, depthWrite: false }), AX, 3.65, LZ1 + 0.03);
@@ -1315,6 +1381,7 @@
      움직임 (조이스틱 + 화면 밀기 + 키보드)
      ===================================================================== */
   var CAM_BACK = 2.7;        // 캐릭터를 볼 때 카메라가 뒤로 물러나는 거리
+  var paused = false;                                         // 목록이나 로그아웃 창이 떠 있는지
   var px = 0.3, pz = ((window.innerWidth / window.innerHeight < 1) ? 21 : 20) - (START_WITH_CHARACTER ? CAM_BACK : 0), yaw = 0.03, pitch = 0.06;   // 로비에서 시작
   var guiding = false;                                        // 처음 안내창이 떠 있는지
   var started = false, viewing = false;                       // 들어왔는지, 작품을 크게 보는 중인지
@@ -1382,6 +1449,7 @@
   window.addEventListener('keydown', function (e) {
     if (guiding) return;
     if (viewing) { if (e.code === 'Escape') closeViewer(); return; }
+    if (paused) { if (e.code === 'Escape') { closeMenu(); closeBye(); } return; }
     keys[e.code] = true;
     if (e.code === 'KeyE' && !e.repeat && near) openViewer(near);
   });
@@ -1390,7 +1458,7 @@
 
   /* 아이패드·휴대폰에서 화면이 늘어나거나 밀리는 것 막기 */
   document.addEventListener('touchmove', function (e) {
-    if (e.touches.length === 1 && document.getElementById('vScroll').contains(e.target)) return;   // 작품 설명은 밀어서 읽기
+    if (e.touches.length === 1 && (document.getElementById('vScroll').contains(e.target) || document.getElementById('mList').contains(e.target))) return;   // 작품 설명과 목록은 밀어서 읽기
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
@@ -1465,7 +1533,7 @@
     currentRoom = cur;
     for (var i = 0; i <= PHOTO_INDEX; i++) roomGroups[i].visible = Math.abs(i - cur) <= 1;
     lobbyGroup.visible = cur <= 0;
-    hudRoom.textContent = cur === -1 ? '로비' : cur === PHOTO_INDEX ? '포토존' : '전시실 ' + (cur + 1) + ' / ' + ROOM_COUNT;
+    hudRoom.textContent = cur === -1 ? '로비' : cur === PHOTO_INDEX ? '포토존' : (cur + 1) + '전시실 (전체 ' + ROOM_COUNT + '개)';
     dropPictures(); loadPictures();
   }
 
@@ -1524,16 +1592,69 @@
     else if (!near) setView(walkView3);           // 작품에서 멀어지면 걷던 시점으로
   }
 
-  function setView(v) {
-    view3 = v;
-    $('viewBtn').textContent = v ? '👁️ 눈으로 보기' : '🧒 캐릭터 보기';
+  function setView(v) { view3 = v; }              // 작품 앞에서는 눈으로, 걸을 때는 캐릭터를 보며
+
+  /* =====================================================================
+     목록: 장소를 골라 바로 가기 (작가는 로비의 '참여 작가' 벽에서 전시실별로 확인)
+     ===================================================================== */
+  var LOBBY = { x: px, z: pz, yaw: yaw };
+  function warp(x, z, y) {
+    px = x; pz = z; yaw = y; pitch = 0.05; heading = Math.PI + y;
+    keys = {}; jx = jy = 0;
+    closeMenu();
   }
-  setView(view3);
-  onTap($('viewBtn'), function () {
-    setView(!view3);
-    if (!near) walkView3 = view3;                 // 작품 앞에서 바꾼 시점은 그 작품 앞에서만 유지
-    $('viewBtn').blur();
+  function goPlace(p) { warp(p.x, p.z, p.yaw); toast(p.name + '에 왔어요'); }
+  function button(text, small, fn) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = text;
+    if (small) { var s = document.createElement('small'); s.textContent = small; b.appendChild(s); }
+    var x = 0, y = 0;                               // 목록을 밀어 내리는 중에는 누르지 않은 것으로
+    b.addEventListener('pointerdown', function (e) { x = e.clientX; y = e.clientY; });
+    b.addEventListener('click', function (e) { if (Math.hypot(e.clientX - x, e.clientY - y) < 12 || e.detail === 0) fn(); });
+    return b;
+  }
+  function buildMenu() {
+    var list = $('mList'), places = document.createElement('div');
+    places.className = 'mPlaces';
+    var all = [{ name: '로비', x: LOBBY.x, z: LOBBY.z, yaw: LOBBY.yaw }];
+    for (var r = 0; r < ROOM_COUNT; r++) all.push({ name: (r + 1) + '전시실', x: 0, z: -r * STEP - 3, yaw: 0 });
+    all.push({ name: '포토존', x: 0, z: -PHOTO_INDEX * STEP - 14, yaw: 0, photo: true });
+    all.forEach(function (p) {
+      var b = button(p.name, '', function () { goPlace(p); });
+      if (p.photo) b.className = 'photo';
+      places.appendChild(b);
+    });
+    list.appendChild(places);
+  }
+  buildMenu();
+  function openMenu() {
+    if (!started || viewing) return;
+    paused = true; keys = {};
+    $('menu').style.display = 'block';
+    $('mClose').focus({ preventScroll: true });
+  }
+  function closeMenu() {
+    if ($('menu').style.display !== 'block') return;
+    $('menu').style.display = 'none'; paused = false; redraw = true;
+    $('mClose').blur();
+  }
+  onTap($('menuBtn'), openMenu);
+  onTap($('mClose'), closeMenu);
+  $('menu').addEventListener('click', function (e) { if (e.target === $('menu')) closeMenu(); });   // 바깥을 누르면 닫기
+
+  /* 로그아웃 */
+  function closeBye() {
+    if ($('bye').style.display !== 'flex') return;
+    $('bye').style.display = 'none'; paused = false; redraw = true;
+  }
+  onTap($('outBtn'), function () {
+    if (!started || viewing) return;
+    paused = true; keys = {};
+    $('bye').style.display = 'flex';
+    $('byeNo').focus({ preventScroll: true });
   });
+  onTap($('byeNo'), closeBye);
+  onTap($('byeYes'), function () { exitHall('로그아웃했어요.\n다음에 또 와 주세요!', true); });
   onTap($('near'), function () { if (near) openViewer(near); });
 
   /* 3D 화면에서 작품을 톡 누르기 */
@@ -1765,8 +1886,8 @@
     var dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (ended) return;                                        // 자동으로 나간 뒤에는 3D를 멈춤
-    if ((viewing || guiding) && !redraw) return;              // 작품을 크게 보는 동안에는 3D를 쉬어 배터리 절약
-    if (!viewing && !guiding) update(dt);
+    if ((viewing || guiding || paused) && !redraw) return;    // 작품을 크게 보거나 목록을 보는 동안에는 3D를 쉬어 배터리 절약
+    if (!viewing && !guiding && !paused) update(dt);
     redraw = false;
     renderer.render(scene, camera);
   }
@@ -1818,26 +1939,29 @@
   function checkTime() {
     if (!started || ended) return;
     var left = enteredAt + AUTO_EXIT_MINUTES * 60000 - Date.now();   // 휴대폰이 잠자는 동안에도 시계로 계산
-    if (left <= 0) leaveHall();
+    if (left <= 0) exitHall('전시관에 들어온 지 ' + (AUTO_EXIT_MINUTES >= 60 && AUTO_EXIT_MINUTES % 60 === 0 ? AUTO_EXIT_MINUTES / 60 + '시간' : AUTO_EXIT_MINUTES + '분')
+      + '이 지나서 자동으로 나왔어요.\n더 보고 싶으면 다시 들어가세요.', false);
     else if (left <= 10 * 60000 && !warned) { warned = true; toast('10분 뒤에 전시관에서 자동으로 나가요', 8000); }
   }
   setInterval(checkTime, 15000);
   document.addEventListener('visibilitychange', checkTime);
-  function leaveHall() {
+  /* 전시관에서 나가기. everyone: 선생님 구글 로그인까지 끝낼지 (자동으로 나갈 때는 학생만) */
+  function exitHall(text, everyone) {
     ended = true; started = false; keys = {}; jx = jy = 0;
+    closeMenu(); closeBye(); paused = false;
     if (viewing) closeViewer();
-    ['joy', 'viewBtn', 'near', 'tip'].forEach(function (x) { $(x).style.display = 'none'; });
+    ['joy', 'topBtns', 'near', 'tip'].forEach(function (x) { $(x).style.display = 'none'; });
     $('toast').style.opacity = '0';
-    if (auth && auth.currentUser && auth.currentUser.isAnonymous) A.signOut(auth);   // v0.4 학생 입장 기록 지우기 자리
+    var who = auth && auth.currentUser;
+    if (who && (everyone || who.isAnonymous)) A.signOut(auth);   // v0.4: 학생 입장 기록도 여기서 지움
     $('start').style.display = 'flex';
-    gate('전시관에 들어온 지 ' + (AUTO_EXIT_MINUTES >= 60 && AUTO_EXIT_MINUTES % 60 === 0 ? AUTO_EXIT_MINUTES / 60 + '시간' : AUTO_EXIT_MINUTES + '분')
-      + '이 지나서 자동으로 나왔어요.\n더 보고 싶으면 다시 들어가세요.', { btn: '다시 들어가기', go: function () { location.reload(); } });
+    gate(text, { btn: '다시 들어가기', go: function () { location.reload(); } });
   }
 
   function enterHall() {
     enteredAt = Date.now(); warned = false;
     joy.style.display = 'block';
-    $('viewBtn').style.display = 'block';
+    $('topBtns').style.display = 'flex';
     started = true;
     $('tip').style.opacity = '1';
     setTimeout(function () { $('tip').style.opacity = '0'; }, 7000);
