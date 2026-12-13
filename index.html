@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 우리 학년 작품 전시관 v0.3.1 학생용 (처음 안내창 그림을 나무 액자와 하트로 바꿈, 선생님이 올린 작품 불러오기, 방별 불러오기. 학생 입장은 v0.4부터) -->
+<!-- 우리 학년 작품 전시관 v0.3.2 학생용 ('Good idea' 전구, 2시간 뒤 자동으로 나가기, 처음 안내창 그림을 나무 액자와 하트로 바꿈, 선생님이 올린 작품 불러오기, 방별 불러오기. 학생 입장은 v0.4부터) -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -82,7 +82,7 @@
   #toast {
     position: fixed; left: 50%; top: 24%; transform: translateX(-50%); pointer-events: none;
     background: rgba(0,0,0,.7); color: #fff; font-size: 16px; padding: 12px 18px; border-radius: 12px;
-    white-space: nowrap; opacity: 0; transition: opacity .3s;
+    white-space: nowrap; opacity: 0; transition: opacity .3s; z-index: 6;
   }
 
   /* 작품 크게 보기 */
@@ -108,9 +108,10 @@
   #vArtist { font-size: 17px; color: #6b645f; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 2px solid #e2d6c2; }
   #vDesc { font-size: clamp(17px, 2.4vmin, 22px); line-height: 1.7; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
   /* 하트 좋아요 */
-  #vLike {
-    position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 10px;
-    height: 54px; margin: 10px 14px 0 0; padding: 0 10px; border: 2px solid #e0526a; border-radius: 16px; cursor: pointer; touch-action: none;
+  #vActs { flex: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 14px 0 0; }
+  #vLike, #vIdea {
+    position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 10px;
+    height: 54px; padding: 0 10px; border: 2px solid #e0526a; border-radius: 16px; cursor: pointer; touch-action: none;
     background: #fff; color: #b32f49; font-family: inherit; font-size: 18px; font-weight: bold; white-space: nowrap;
   }
   #vLike:active { background: #fdeef1; }
@@ -122,7 +123,18 @@
   #vLike svg.fly { position: absolute; left: 50%; top: 0; margin-left: -20px; width: 40px; height: 40px; fill: #e0526a; pointer-events: none; animation: fly .9s ease-out forwards; }
   @keyframes pop { 40% { transform: scale(1.5); } }
   @keyframes fly { from { transform: translateY(0) scale(.6); opacity: 1; } to { transform: translateY(-110px) scale(1.5); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { #vLike svg.pop { animation: none; } #vLike svg.fly { display: none; } }
+  /* Good idea 전구 */
+  #vIdea { gap: 6px; border-color: #e3a900; color: #8a6100; }
+  #vIdea:active { background: #fff6d6; }
+  #vIdea:disabled { background: #fff3c4; border-color: #fff3c4; cursor: default; }
+  #vIdea svg { width: 30px; height: 30px; display: block; fill: #fff; stroke: #c98d00; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #vIdea svg .ray { opacity: 0; }
+  #vIdea svg.on { fill: #ffcd2e; }
+  #vIdea svg.on .ray { opacity: 1; }
+  #vIdea svg.pop { animation: pop .4s ease-out; }
+  #vIdea svg.fly { position: absolute; left: 50%; top: 0; margin-left: -22px; width: 44px; height: 44px; fill: #ffcd2e; pointer-events: none; animation: fly .9s ease-out forwards; }
+  #vIdea svg.fly .ray { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { #vLike svg.pop, #vIdea svg.pop { animation: none; } #vLike svg.fly, #vIdea svg.fly { display: none; } }
   @media (orientation: portrait) {
     #viewer { flex-direction: column; }
     #vInfo { width: 100%; height: 44%; }
@@ -229,7 +241,10 @@
     <button id="vClose" type="button">닫기 ✕</button>
     <div id="vNum"></div>
     <div id="vScroll"><h2 id="vTitle"></h2><div id="vArtist"></div><div id="vDesc"></div></div>
-    <button id="vLike" type="button"><span id="vHearts"></span><span id="vLikeText"></span></button>
+    <div id="vActs">
+      <button id="vLike" type="button"><span id="vHearts"></span><span id="vLikeText"></span></button>
+      <button id="vIdea" type="button"><span id="vBulb"></span><span id="vIdeaText"></span></button>
+    </div>
   </div>
 </div>
 
@@ -298,6 +313,7 @@
     { icon: 'frame', title: '그림 앞에 서면\n작품을 자세히 볼 수 있어요', body: "'자세히 보기' 버튼을 눌러요." },
     { icon: 'heart', title: '마음을 전해요', body: "한 작품에 '좋아요'를\n3번 누를 수 있어요." }
   ];
+  var AUTO_EXIT_MINUTES = 120;   // 전시관에 들어온 뒤 이 시간(분)이 지나면 자동으로 나가요 (10분 전에 미리 알려 줌)
   var PHOTOZONE_TEXT = '전시를 모두 보았어요!\n친구들과 함께 기념사진을 남겨 보세요.';
 
   /* =====================================================================
@@ -1474,10 +1490,10 @@
   }
 
   var toastTimer = 0;
-  function toast(msg) {
+  function toast(msg, ms) {
     $('toast').textContent = msg; $('toast').style.opacity = '1';
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { $('toast').style.opacity = '0'; }, 1800);
+    toastTimer = setTimeout(function () { $('toast').style.opacity = '0'; }, ms || 1800);
   }
 
   /* 지금 바라보고 있는 가까운 작품 찾기 */
@@ -1551,6 +1567,32 @@
     $('vLike').disabled = n >= MAX_LIKES;
     $('vLike').setAttribute('aria-label', '좋아요, ' + MAX_LIKES + '번 중 ' + n + '번 누름');
   }
+  /* Good idea 전구: 학생 1명이 작품 하나에 1번 (지금은 새로고침하면 지워짐, v0.4에서 하트와 따로 저장) */
+  function bulb(cls) {
+    var b = document.createElement('span');
+    b.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true" class="' + cls + '">'
+      + '<path class="ray" fill="none" stroke="#f2b000" d="M16 1.5v2.5M5.5 6l1.8 1.8M26.5 6l-1.8 1.8M2 16h2.5M27.5 16H30"/>'
+      + '<path d="M16 6a8 8 0 0 0-4.6 14.5c.8.6 1.1 1.4 1.1 2.3V24h7v-1.2c0-.9.4-1.7 1.1-2.3A8 8 0 0 0 16 6Z"/>'
+      + '<path fill="#e9e3d6" d="M12.6 24.2h6.8v2.6a1.5 1.5 0 0 1-1.5 1.5h-3.8a1.5 1.5 0 0 1-1.5-1.5Z"/></svg>';
+    return b.firstChild;
+  }
+  function showIdea(justAdded) {
+    var on = !!likeArt.myIdea;
+    $('vBulb').textContent = '';
+    $('vBulb').appendChild(bulb((on ? 'on' : '') + (justAdded ? ' pop' : '')));
+    $('vIdeaText').textContent = on ? 'Good idea!' : 'Good idea';
+    $('vIdea').disabled = on;
+    $('vIdea').setAttribute('aria-label', on ? 'Good idea 전구, 눌렀어요' : 'Good idea 전구 켜기');
+  }
+  onTap($('vIdea'), function () {
+    if (!viewing || likeArt.myIdea) return;
+    likeArt.myIdea = true;
+    showIdea(true);
+    var f = bulb('fly');
+    $('vIdea').appendChild(f);
+    setTimeout(function () { f.remove(); }, 900);
+  });
+
   onTap($('vLike'), function () {
     if (!viewing || (likeArt.myLikes || 0) >= MAX_LIKES) return;
     likeArt.myLikes = (likeArt.myLikes || 0) + 1;
@@ -1568,7 +1610,7 @@
     $('vArtist').textContent = spot.art.artist || '';
     $('vArtist').style.display = spot.art.artist ? '' : 'none';
     $('vDesc').textContent = spot.art.desc || '';
-    likeArt = spot.art; showLikes(false);
+    likeArt = spot.art; showLikes(false); showIdea(false);
     $('viewer').style.display = 'flex';
     $('vScroll').scrollTop = 0;
     $('vClose').focus({ preventScroll: true });
@@ -1722,6 +1764,7 @@
     requestAnimationFrame(loop);
     var dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    if (ended) return;                                        // 자동으로 나간 뒤에는 3D를 멈춤
     if ((viewing || guiding) && !redraw) return;              // 작품을 크게 보는 동안에는 3D를 쉬어 배터리 절약
     if (!viewing && !guiding) update(dt);
     redraw = false;
@@ -1770,7 +1813,29 @@
     if (guidePage < GUIDE.length - 1) { guidePage++; drawGuide(); } else endGuide();
   });
 
+  /* 오래 켜 둔 전시관에서 자동으로 나가기 (로그아웃하지 않고 떠난 사람의 자리를 비움) */
+  var enteredAt = 0, warned = false, ended = false;
+  function checkTime() {
+    if (!started || ended) return;
+    var left = enteredAt + AUTO_EXIT_MINUTES * 60000 - Date.now();   // 휴대폰이 잠자는 동안에도 시계로 계산
+    if (left <= 0) leaveHall();
+    else if (left <= 10 * 60000 && !warned) { warned = true; toast('10분 뒤에 전시관에서 자동으로 나가요', 8000); }
+  }
+  setInterval(checkTime, 15000);
+  document.addEventListener('visibilitychange', checkTime);
+  function leaveHall() {
+    ended = true; started = false; keys = {}; jx = jy = 0;
+    if (viewing) closeViewer();
+    ['joy', 'viewBtn', 'near', 'tip'].forEach(function (x) { $(x).style.display = 'none'; });
+    $('toast').style.opacity = '0';
+    if (auth && auth.currentUser && auth.currentUser.isAnonymous) A.signOut(auth);   // v0.4 학생 입장 기록 지우기 자리
+    $('start').style.display = 'flex';
+    gate('전시관에 들어온 지 ' + (AUTO_EXIT_MINUTES >= 60 && AUTO_EXIT_MINUTES % 60 === 0 ? AUTO_EXIT_MINUTES / 60 + '시간' : AUTO_EXIT_MINUTES + '분')
+      + '이 지나서 자동으로 나왔어요.\n더 보고 싶으면 다시 들어가세요.', { btn: '다시 들어가기', go: function () { location.reload(); } });
+  }
+
   function enterHall() {
+    enteredAt = Date.now(); warned = false;
     joy.style.display = 'block';
     $('viewBtn').style.display = 'block';
     started = true;
