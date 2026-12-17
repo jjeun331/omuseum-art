@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 우리 학년 작품 전시관 v0.4.0 학생용 (12.16 캐릭터 모양 수정: 곰돌이 머리, 둥근 단발·긴머리, 남색 야구모자(곰돌이는 귀 사이), 매끈한 허리, 상체 짧게·다리 길게, 윗옷 흰색·바지 검정 추가. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 입장 인원 제한은 v0.4.1, 좋아요 저장은 v0.4.2) -->
+<!-- 우리 학년 작품 전시관 v0.4.0 학생용 (12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 입장 인원 제한은 v0.4.1, 좋아요 저장은 v0.4.2) -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -731,14 +731,24 @@
       part(g, ball(0.25, 1, 0.96, 0.96), skin, 0, 1.1, 0);
       [-1, 1].forEach(function (s) {
         part(g, ball(0.026, 1, 1.3, 0.6), eye, s * 0.085, 1.08, 0.228);
-        part(g, ball(0.045, 0.6, 1, 1), skin, s * 0.245, 1.07, 0);
+        if (L.hair === 'boy') part(g, ball(0.045, 0.6, 1, 1), skin, s * 0.245, 1.07, 0);   // 귀 (단발·긴머리는 머리카락에 가려짐)
       });
     }
 
-    /* 머리카락: 머리를 둥글게 감싸는 껍질. gap은 앞쪽 얼굴을 비우는 너비, sy는 아래로 늘이는 정도 */
-    function shell(t0, t1, gap, sy) {
-      var geo = new THREE.SphereGeometry(0.29, 36, 18, Math.PI / 2 + gap, Math.PI * 2 - gap * 2, t0, t1 - t0);
-      if (sy !== 1) geo.scale(1, sy, 1);
+    /* 머리카락: 머리를 둥글게 감싸는 껍질 (풍성하게 부풀리고, 아래쪽은 결과 웨이브를 줌)
+       gap: 앞쪽 얼굴을 비우는 너비, sy: 아래로 늘이는 정도, flare: 끝이 퍼지는 정도, wave: 웨이브 깊이, n: 머리카락 결 수 */
+    function shell(t0, t1, gap, o) {
+      o = o || {};
+      var geo = new THREE.SphereGeometry(0.3, 48, 26, Math.PI / 2 + gap, Math.PI * 2 - gap * 2, t0, t1 - t0);
+      var p = geo.attributes.position;
+      for (var i = 0; i < p.count; i++) {
+        var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        var th = Math.acos(Math.max(-1, Math.min(1, y / 0.3))), ph = Math.atan2(z, -x);
+        var low = Math.max(0, (th - Math.PI / 2) / (Math.PI / 2));          // 0: 귀 높이, 1: 맨 아래
+        var k = 1 + (o.flare || 0) * low + (o.wave || 0) * low * (0.6 * Math.sin(ph * (o.n || 8)) + 0.4 * Math.sin(low * 16 + ph * 3));
+        p.setXYZ(i, x * k * 1.06, y < 0 ? y * (o.sy || 1) : y, z * k);
+      }
+      geo.computeVertexNormals();
       return part(g, geo, hair, 0, 1.1, -0.01);
     }
     var capOn = L.item === 'cap';
@@ -747,9 +757,18 @@
         if (capOn) part(g, new THREE.SphereGeometry(0.264, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hair, 0, 1.1, 0).rotation.x = -0.5;   // 모자 안쪽에 맞춘 짧은 머리 (모자 밖으로 뚫고 나오지 않게)
         else part(g, new THREE.SphereGeometry(0.272, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hair, 0, 1.12, -0.025).rotation.x = -0.5;
       } else {
-        if (!capOn) shell(0, Math.PI * 0.5, 0, 1).rotation.x = -0.3;                      // 정수리와 앞머리
-        if (L.hair === 'bob') shell(Math.PI * 0.36, Math.PI * 0.8, 0.95, 1);              // 턱선에서 안으로 말린 단발
-        else { shell(Math.PI * 0.36, Math.PI * 0.5, 0.85, 1); shell(Math.PI * 0.5, Math.PI * 0.78, 0.85, 1.9); }                            // 어깨 아래로 내려오는 긴머리
+        var from = capOn ? Math.PI * 0.44 : Math.PI * 0.36;                              // 모자를 쓰면 모자 밖으로 뚫고 나오지 않게 아래부터
+        if (!capOn) {                                                                    // 정수리와 한쪽으로 넘긴 앞머리
+          var crown = shell(0, Math.PI * 0.5, 0);
+          crown.rotation.x = -0.3; crown.rotation.z = 0.16;
+        }
+        if (L.hair === 'bob') shell(from, Math.PI * 0.82, 0.95, { flare: 0.1, wave: 0.08, n: 14 });     // 턱선에서 안으로 말린 풍성한 단발
+        else {                                                                           // 끝이 퍼지는 웨이브 긴머리
+          shell(from, Math.PI * 0.8, 0.85, { sy: 2.0, flare: 0.3, wave: 0.24, n: 12 });
+          [-1, 1].forEach(function (s) {                                                 // 어깨 앞으로 넘어온 머리
+            part(g, ball(0.07, 1, 3, 0.75), hair, s * 0.215, 0.85, 0.07).rotation.z = s * 0.12;
+          });
+        }
       }
     }
 
