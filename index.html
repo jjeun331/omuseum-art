@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 우리 학년 작품 전시관 v0.4.0 학생용 (학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 입장 인원 제한은 v0.4.1, 좋아요 저장은 v0.4.2) -->
+<!-- 우리 학년 작품 전시관 v0.4.0 학생용 (12.16 캐릭터 모양 수정: 곰돌이 머리, 둥근 단발·긴머리, 남색 야구모자(곰돌이는 귀 사이), 매끈한 허리, 상체 짧게·다리 길게, 윗옷 흰색·바지 검정 추가. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 입장 인원 제한은 v0.4.1, 좋아요 저장은 v0.4.2) -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -677,9 +677,9 @@
      ===================================================================== */
   var HAIR_STYLES = [['boy', '남자 머리'], ['bob', '단발머리'], ['long', '긴머리'], ['bear', '흰 곰돌이']];
   var HAIR_COLORS = [['black', '검정색', 0x2b2522], ['brown', '연한 갈색', 0x9b6b45]];
-  var TOP_COLORS = [['하늘색', 0x5f93a8], ['빨간색', 0xd9574a], ['노란색', 0xf2c14e], ['초록색', 0x6aa86a]];
-  var SKIRT_COLORS = [['분홍색 치마', 0xe58fa6], ['남색 치마', 0x3f4f7a], ['보라색 치마', 0x8d6cc2]];
-  var PANTS_COLORS = [['회색 바지', 0x4b5262], ['청바지', 0x3e6ea8], ['베이지색 바지', 0xb89a72]];
+  var TOP_COLORS = [['하늘색', 0x78b4d8], ['빨간색', 0xe25a4e], ['노란색', 0xf5d23f], ['흰색', 0xf8f6f1]];
+  var SKIRT_COLORS = [['분홍색 치마', 0xf29aae], ['남색 치마', 0x34406e], ['갈색 치마', 0x8a5a3c]];
+  var PANTS_COLORS = [['검정 바지', 0x26262b], ['청바지', 0x4a78c2], ['베이지색 바지', 0xc49a6c]];
   var ITEMS = [['crown', '왕관'], ['cap', '야구모자'], ['band', '머리띠'], ['none', '선택 안 함']];
 
   function normLook(l) {                         // 저장된 옷차림이 이상해도 기본 모양으로 맞춤
@@ -701,61 +701,85 @@
     var skirt = L.bottom.indexOf('skirt') === 0, bi = Number(L.bottom.slice(-1)), bear = L.hair === 'bear';
     var skin = mat(0xf2c9a5), top = mat(TOP_COLORS[L.top][1]), shoe = mat(0xf4f1ec), eye = mat(0x2d2622);
     var lower = mat(skirt ? SKIRT_COLORS[bi][1] : PANTS_COLORS[bi][1], skirt);
-    var hair = mat(bear ? 0xfbfaf7 : HAIR_COLORS.filter(function (h) { return h[0] === L.hairColor; })[0][2], true);
+    var hair = mat(HAIR_COLORS.filter(function (h) { return h[0] === L.hairColor; })[0][2], true);
     function part(parent, geo, m, x, y, z) {
       var o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o;
     }
-    function ball(r, sx, sy, sz) { var b = new THREE.SphereGeometry(r, 20, 14); b.scale(sx, sy, sz); return b; }
+    function ball(r, sx, sy, sz) { var b = new THREE.SphereGeometry(r, 24, 16); b.scale(sx, sy, sz); return b; }
 
-    part(g, new THREE.CylinderGeometry(0.13, 0.2, 0.42, 18), top, 0, 0.64, 0);           // 몸
+    /* 몸과 옷 (상체는 짧게, 다리는 길게. 윗옷 끝단은 둥글게 마감) */
+    part(g, new THREE.CylinderGeometry(0.13, 0.19, 0.32, 24), top, 0, 0.69, 0);
     part(g, ball(0.13, 1, 0.5, 1), top, 0, 0.85, 0);
-    if (skirt) part(g, new THREE.CylinderGeometry(0.15, 0.27, 0.28, 24, 1, true), lower, 0, 0.43, 0);   // 치마
-    else part(g, ball(0.2, 1, 0.45, 1), lower, 0, 0.44, 0);                                             // 바지 윗부분
-    part(g, ball(0.25, 1, 0.96, 0.96), skin, 0, 1.1, 0);                                  // 머리
-    [-1, 1].forEach(function (s) {
-      part(g, ball(0.026, 1, 1.3, 0.6), eye, s * 0.085, 1.08, 0.228);
-      part(g, ball(0.045, 0.6, 1, 1), skin, s * 0.245, 1.07, 0);
-    });
+    if (skirt) part(g, new THREE.CylinderGeometry(0.17, 0.27, 0.26, 24, 1, true), lower, 0, 0.5, 0);    // 치마 (윗옷과 면 수를 맞춰 이음매가 매끈하게)
+    else part(g, new THREE.CylinderGeometry(0.185, 0.178, 0.15, 24), lower, 0, 0.47, 0);               // 바지 윗부분
+    if (!skirt) part(g, new THREE.TorusGeometry(0.19, 0.02, 10, 32), top, 0, 0.54, 0).rotation.x = Math.PI / 2;   // 윗옷 끝단 (치마일 때는 치마 속으로 들어가서 선이 보이지 않게 뺌)
 
-    /* 머리 모양 (앞쪽 얼굴은 비워 두고 뒤와 옆을 덮음) */
-    function backHair(len, rBottom, m) {
-      part(g, new THREE.CylinderGeometry(0.275, rBottom, len, 28, 1, true, Math.PI * 0.3, Math.PI * 1.4), m, 0, 1.13 - len / 2, -0.01);
-    }
-    if (bear) {                                                                          // 흰 곰돌이 모자
-      part(g, new THREE.SphereGeometry(0.29, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), hair, 0, 1.11, -0.02).rotation.x = -0.35;
-      backHair(0.2, 0.29, hair);
-      var pink = mat(0xf2b8c6);
+    /* 머리 */
+    if (bear) {                                                                          // 흰 곰돌이: 머리 전체가 곰
+      var fur = mat(0xf3e4c8), muzzle = mat(0xfbf3e4), inner = mat(0xe2b98e), dark = mat(0x5b3a28);
+      part(g, ball(0.31, 1.02, 0.92, 0.95), fur, 0, 1.14, 0);
       [-1, 1].forEach(function (s) {
-        part(g, ball(0.09, 1, 1, 0.7), hair, s * 0.2, 1.34, -0.03);
-        part(g, new THREE.CircleGeometry(0.05, 18), pink, s * 0.2, 1.34, 0.035);
+        part(g, ball(0.1, 1, 1, 0.55), fur, s * 0.21, 1.38, -0.02);                      // 귀
+        part(g, ball(0.06, 1, 1, 0.4), inner, s * 0.21, 1.38, 0.02);
+        part(g, ball(0.034, 1, 1.15, 0.6), eye, s * 0.11, 1.17, 0.275);                  // 눈
       });
+      part(g, ball(0.13, 1.1, 0.78, 0.55), muzzle, 0, 1.06, 0.235);                     // 입 주변
+      part(g, ball(0.042, 1.25, 0.85, 0.8), dark, 0, 1.1, 0.3);                          // 코
+      part(g, new THREE.CylinderGeometry(0.006, 0.006, 0.035, 6), dark, 0, 1.07, 0.31);
+      part(g, new THREE.TorusGeometry(0.032, 0.008, 6, 14, Math.PI), dark, 0, 1.05, 0.31).rotation.z = Math.PI;   // 웃는 입
     } else {
-      var cap = new THREE.SphereGeometry(0.272, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56);
-      part(g, cap, hair, 0, 1.12, -0.025).rotation.x = -0.5;
-      if (L.hair === 'bob') backHair(0.3, 0.29, hair);
-      if (L.hair === 'long') backHair(0.54, 0.31, hair);
+      part(g, ball(0.25, 1, 0.96, 0.96), skin, 0, 1.1, 0);
+      [-1, 1].forEach(function (s) {
+        part(g, ball(0.026, 1, 1.3, 0.6), eye, s * 0.085, 1.08, 0.228);
+        part(g, ball(0.045, 0.6, 1, 1), skin, s * 0.245, 1.07, 0);
+      });
     }
 
-    /* 아이템 */
+    /* 머리카락: 머리를 둥글게 감싸는 껍질. gap은 앞쪽 얼굴을 비우는 너비, sy는 아래로 늘이는 정도 */
+    function shell(t0, t1, gap, sy) {
+      var geo = new THREE.SphereGeometry(0.29, 36, 18, Math.PI / 2 + gap, Math.PI * 2 - gap * 2, t0, t1 - t0);
+      if (sy !== 1) geo.scale(1, sy, 1);
+      return part(g, geo, hair, 0, 1.1, -0.01);
+    }
+    var capOn = L.item === 'cap';
+    if (!bear) {
+      if (L.hair === 'boy') {
+        if (capOn) part(g, new THREE.SphereGeometry(0.264, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hair, 0, 1.1, 0).rotation.x = -0.5;   // 모자 안쪽에 맞춘 짧은 머리 (모자 밖으로 뚫고 나오지 않게)
+        else part(g, new THREE.SphereGeometry(0.272, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hair, 0, 1.12, -0.025).rotation.x = -0.5;
+      } else {
+        if (!capOn) shell(0, Math.PI * 0.5, 0, 1).rotation.x = -0.3;                      // 정수리와 앞머리
+        if (L.hair === 'bob') shell(Math.PI * 0.36, Math.PI * 0.8, 0.95, 1);              // 턱선에서 안으로 말린 단발
+        else { shell(Math.PI * 0.36, Math.PI * 0.5, 0.85, 1); shell(Math.PI * 0.5, Math.PI * 0.78, 0.85, 1.9); }                            // 어깨 아래로 내려오는 긴머리
+      }
+    }
+
+    /* 아이템 (곰돌이 머리는 크니까 조금 크게 씌움) */
+    var it = new THREE.Group();                                                          // 곰돌이: 왕관·머리띠는 조금 크게, 야구모자는 작게 줄여 두 귀 사이에 씌움
+    it.position.y = bear ? (capOn ? 1.365 : 1.13) : 1.1;
+    if (bear) it.scale.setScalar(capOn ? 0.5 : 1.15);
+    g.add(it);
     if (L.item === 'crown') {
       var gold = new THREE.MeshPhongMaterial({ color: 0xf2c230, specular: 0xfff3c0, shininess: 60, side: THREE.DoubleSide });
-      part(g, new THREE.CylinderGeometry(0.15, 0.14, 0.09, 18, 1, true), gold, 0, 1.385, -0.02);
+      part(it, new THREE.CylinderGeometry(0.15, 0.14, 0.09, 18, 1, true), gold, 0, 0.285, -0.02);
       for (var k = 0; k < 5; k++) {
         var a = k / 5 * Math.PI * 2;
-        part(g, new THREE.ConeGeometry(0.035, 0.09, 8), gold, Math.sin(a) * 0.145, 1.47, -0.02 + Math.cos(a) * 0.145);
+        part(it, new THREE.ConeGeometry(0.035, 0.09, 8), gold, Math.sin(a) * 0.145, 0.37, -0.02 + Math.cos(a) * 0.145);
       }
-      part(g, ball(0.028, 1, 1, 0.6), mat(0xd9483b), 0, 1.385, 0.13);
-    } else if (L.item === 'cap') {
-      var red = mat(0xd9483b, true);
-      part(g, new THREE.SphereGeometry(0.29, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), red, 0, 1.14, -0.01).rotation.x = -0.12;
-      part(g, new THREE.CylinderGeometry(0.2, 0.2, 0.02, 24, 1, false, -Math.PI / 2, Math.PI), red, 0, 1.15, 0.13).rotation.x = 0.12;
-      part(g, ball(0.03, 1, 0.6, 1), red, 0, 1.43, -0.04);
+      part(it, ball(0.028, 1, 1, 0.6), mat(0xd9483b), 0, 0.285, 0.13);
+    } else if (capOn) {                                                                   // 남색 야구모자
+      var navy = mat(0x2f3b66, true);
+      part(it, new THREE.SphereGeometry(0.3, 40, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), navy, 0, 0.05, 0);   // 모자 본체
+      var visor = new THREE.CylinderGeometry(0.3, 0.3, 0.022, 40, 1, false, -Math.PI / 2, Math.PI);     // 챙: 본체 테두리에서 바로 이어져 앞으로 나옴
+      visor.scale(1, 1, 1.45);
+      part(it, visor, navy, 0, 0.08, 0).rotation.x = 0.12;                             // 앞쪽이 본체 테두리에 딱 닿게
+      part(it, ball(0.035, 1, 0.6, 1), navy, 0, 0.35, 0);                               // 꼭지 단추
+      part(it, new THREE.BoxGeometry(0.07, 0.035, 0.012), mat(0xc9ccd4), 0, 0.08, -0.297); // 뒤쪽 버클
     } else if (L.item === 'band') {
       var rib = mat(0xec6f96);
-      part(g, new THREE.TorusGeometry(0.285, 0.024, 8, 36, Math.PI), rib, 0, 1.1, -0.02).rotation.x = -0.35;
-      part(g, ball(0.055, 1.2, 0.8, 0.6), rib, 0.1, 1.355, -0.1);
-      part(g, ball(0.055, 1.2, 0.8, 0.6), rib, 0.2, 1.33, -0.09);
-      part(g, ball(0.03, 1, 1, 1), mat(0xd44f7c), 0.15, 1.345, -0.08);
+      part(it, new THREE.TorusGeometry(0.295, 0.024, 8, 36, Math.PI), rib, 0, 0, -0.02).rotation.x = -0.35;
+      part(it, ball(0.055, 1.2, 0.8, 0.6), rib, 0.1, 0.26, -0.1);
+      part(it, ball(0.055, 1.2, 0.8, 0.6), rib, 0.2, 0.235, -0.09);
+      part(it, ball(0.03, 1, 1, 1), mat(0xd44f7c), 0.15, 0.25, -0.08);
     }
 
     function limb(x, y, len, r, m, endGeo, endMat, ez) {                                   // 팔과 다리
@@ -766,7 +790,7 @@
     }
     var legMat = skirt ? skin : lower;
     var armL = limb(-0.19, 0.83, 0.3, 0.052, top, ball(0.056, 1, 1, 1), skin, 0), armR = limb(0.19, 0.83, 0.3, 0.052, top, ball(0.056, 1, 1, 1), skin, 0);
-    var legL = limb(-0.09, 0.42, 0.34, skirt ? 0.06 : 0.075, legMat, ball(0.085, 0.9, 0.75, 1.35), shoe, 0.03), legR = limb(0.09, 0.42, 0.34, skirt ? 0.06 : 0.075, legMat, ball(0.085, 0.9, 0.75, 1.35), shoe, 0.03);
+    var legL = limb(-0.09, 0.52, 0.44, skirt ? 0.06 : 0.075, legMat, ball(0.085, 0.9, 0.75, 1.35), shoe, 0.03), legR = limb(0.09, 0.52, 0.44, skirt ? 0.06 : 0.075, legMat, ball(0.085, 0.9, 0.75, 1.35), shoe, 0.03);
     armL.rotation.z = -0.22; armR.rotation.z = 0.22;
 
     var shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: textTexture(64, 64, function (c) {
