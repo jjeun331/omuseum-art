@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 우리 학년 작품 전시관 v0.4.0 학생용 (12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 입장 인원 제한은 v0.4.1, 좋아요 저장은 v0.4.2) -->
+<!-- 우리 학년 작품 전시관 v0.4.1 학생용 (입장 인원 제한: 전시관별 45명·전체 70명, 오래 움직이지 않으면 자동으로 나가기. 12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 좋아요 저장은 v0.4.2) -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -497,6 +497,9 @@
     { icon: 'frame', title: '그림 앞에 서면\n작품을 자세히 볼 수 있어요', body: "'자세히 보기' 버튼을 눌러요." },
     { icon: 'heart', title: '마음을 전해요', body: "한 작품에 '좋아요'를\n3번 누를 수 있어요." }
   ];
+  var HALL_LIMIT = 45;       // 전시관 하나에 동시에 들어올 수 있는 학생 수
+  var TOTAL_LIMIT = 70;      // 세 반 전시관을 모두 합쳐 동시에 들어올 수 있는 학생 수 (무료 요금제 동시 접속 한도 100 안에서)
+  var IDLE_MINUTES = 15;     // 이 시간(분) 동안 화면을 만지지 않으면 자동으로 나가서 자리를 비워 줘요 (1분 전에 미리 알려 줌)
   var AUTO_EXIT_MINUTES = 120;   // 전시관에 들어온 뒤 이 시간(분)이 지나면 자동으로 나가요 (10분 전에 미리 알려 줌)
   var PHOTOZONE_TEXT = '전시를 모두 보았어요!\n친구들과 함께 기념사진을 남겨 보세요.';
   var BAD_WORDS = [           // 별명에 쓸 수 없는 말 (띄어쓰기를 빼고 비교합니다. 더 넣고 싶으면 '낱말', 처럼 이어 쓰세요)
@@ -585,15 +588,79 @@
      선생님이 올린 전시 불러오기 (Firebase)
      ===================================================================== */
   var SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
-  var A, F, auth, db;
+  var A, F, auth, db, fbApp;
 
   function connect() {
     return Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore-lite.js')]).then(function (m) {
-      var app = m[0].initializeApp(firebaseConfig);
+      var app = fbApp = m[0].initializeApp(firebaseConfig);
       A = m[1]; F = m[2];
       auth = A.getAuth(app); auth.languageCode = 'ko'; db = F.getFirestore(app);
       return auth.authStateReady();
     });
+  }
+
+  /* =====================================================================
+     입장 인원 (Realtime Database)
+     - 들어온 학생마다 presence/전시코드/학생ID 에 자리를 하나 잡음 (입장 번호와 별명은 넣지 않음)
+     - 인터넷이 끊기거나 창을 닫으면 서버가 자리를 저절로 비움 (onDisconnect)
+     - 1분마다 '아직 있어요' 표시를 새로 하고, 4분 넘게 표시가 없는 자리는 세지 않음
+     ===================================================================== */
+  var R = null, rtdb = null, serverOffset = 0, myRef = null, beat = 0, lastActive = Date.now();
+  var STALE_MS = 4 * 60000;
+  ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { lastActive = Date.now(); }, true); });
+  function presenceReady() {                       // config.js에 databaseURL이 없으면 인원 제한 없이 들어감
+    if (rtdb) return Promise.resolve(true);
+    if (!fbApp || !firebaseConfig.databaseURL) { console.warn('config.js에 databaseURL이 없어서 입장 인원을 세지 않아요.'); return Promise.resolve(false); }
+    return import(SDK + 'firebase-database.js').then(function (m) {
+      R = m; rtdb = R.getDatabase(fbApp);
+      R.onValue(R.ref(rtdb, '.info/serverTimeOffset'), function (s) { serverOffset = s.val() || 0; });
+      return true;
+    }, function (e) { console.warn('입장 인원 도구를 불러오지 못했어요', e); return false; });
+  }
+  function countPeople() {                         // { here: 이 전시관, all: 전체 } (나는 빼고 셈)
+    return R.get(R.ref(rtdb, 'presence')).then(function (s) {
+      var v = s.val() || {}, now = Date.now() + serverOffset, me = auth.currentUser && auth.currentUser.uid, n = { here: 0, all: 0 };
+      Object.keys(v).forEach(function (c) {
+        Object.keys(v[c] || {}).forEach(function (u) {
+          var t = v[c][u] && v[c][u].t;
+          if (!t || now - t > STALE_MS || u === me) return;
+          n.all++; if (c === code) n.here++;
+        });
+      });
+      return n;
+    });
+  }
+  function roomCheck() {                           // 자리가 있으면 '', 없으면 안내 문구
+    return presenceReady().then(function (ok) {
+      if (!ok) return '';
+      return countPeople().then(function (n) {
+        if (n.here >= HALL_LIMIT) return '입장 가능 인원이 다 찼어요.\n다른 반 전시를 먼저 보고 다시 입장해 주세요.';
+        if (n.all >= TOTAL_LIMIT) return '지금 전시관 전체에 친구들이 많아요.\n잠시 뒤에 다시 입장해 주세요.';
+        return '';
+      }, function (e) { console.warn('입장 인원을 세지 못했어요', e); return ''; });   // 세지 못해도 수업은 이어지게
+    });
+  }
+  function joinHall() {                            // 전시관에 들어갈 때 자리 잡기
+    return presenceReady().then(function (ok) {
+      if (!ok || !auth.currentUser || !auth.currentUser.isAnonymous) return;
+      myRef = R.ref(rtdb, 'presence/' + code + '/' + auth.currentUser.uid);
+      lastActive = Date.now();
+      R.onValue(R.ref(rtdb, '.info/connected'), function (s) {          // 끊겼다가 다시 연결되면 자리를 다시 잡음
+        if (s.val() !== true || !myRef) return;
+        var r = myRef;
+        R.onDisconnect(r).remove().then(function () { return R.set(r, { t: R.serverTimestamp() }); }).catch(function (e) { console.warn('자리를 잡지 못했어요', e); });
+      });
+      clearInterval(beat);
+      beat = setInterval(function () {                                    // 화면을 만지고 있는 동안만 '아직 있어요'
+        if (myRef && Date.now() - lastActive < IDLE_MINUTES * 60000) R.set(myRef, { t: R.serverTimestamp() }).catch(function () {});
+      }, 60000);
+    });
+  }
+  function leaveHall() {                           // 나갈 때 자리 비우기
+    clearInterval(beat);
+    var r = myRef; myRef = null;
+    if (!r) return Promise.resolve();
+    return R.onDisconnect(r).cancel().then(function () { return R.remove(r); }).catch(function () {});
   }
 
   /* 한 번 받은 그림은 기기에 기억해 두기 (다시 들어와도 서버에서 받지 않아 무료 사용량을 아낌) */
@@ -2283,6 +2350,7 @@
     if (len > 1) { fwd /= len; str /= len; }
 
     if (len > 0.001) {
+      lastActive = Date.now();                                    // 걷는 중에는 '움직이는 중'
       var sp = 3.2 * dt;
       var s = Math.sin(yaw), c = Math.cos(yaw);
       var dx = (-s * fwd + c * str) * sp;
@@ -2372,13 +2440,18 @@
   });
 
   /* 오래 켜 둔 전시관에서 자동으로 나가기 (로그아웃하지 않고 떠난 사람의 자리를 비움) */
-  var enteredAt = 0, warned = false, ended = false;
+  var enteredAt = 0, warned = false, ended = false, idleWarned = false;
   function checkTime() {
     if (!started || ended) return;
     var left = enteredAt + AUTO_EXIT_MINUTES * 60000 - Date.now();   // 휴대폰이 잠자는 동안에도 시계로 계산
     if (left <= 0) exitHall('전시관에 들어온 지 ' + (AUTO_EXIT_MINUTES >= 60 && AUTO_EXIT_MINUTES % 60 === 0 ? AUTO_EXIT_MINUTES / 60 + '시간' : AUTO_EXIT_MINUTES + '분')
       + '이 지나서 자동으로 나왔어요.\n더 보고 싶으면 다시 들어가세요.', false);
     else if (left <= 10 * 60000 && !warned) { warned = true; toast('10분 뒤에 전시관에서 자동으로 나가요', 8000); }
+    if (ended || !myRef) return;                                  // 아래는 학생만: 오래 움직이지 않으면 나가서 자리 비우기
+    var idle = Date.now() - lastActive;
+    if (idle >= IDLE_MINUTES * 60000) exitHall(IDLE_MINUTES + '분 동안 움직이지 않아서 전시관에서 나왔어요.\n친구들에게 자리를 비워 주었어요. 다시 보고 싶으면 들어가세요.', false);
+    else if (idle >= (IDLE_MINUTES - 1) * 60000 && !idleWarned) { idleWarned = true; toast('움직이지 않으면 1분 뒤에 전시관에서 나가요', 8000); }
+    else if (idle < (IDLE_MINUTES - 1) * 60000) idleWarned = false;
   }
   setInterval(checkTime, 15000);
   document.addEventListener('visibilitychange', checkTime);
@@ -2390,8 +2463,8 @@
     ['joy', 'topBtns', 'near', 'tip'].forEach(function (x) { $(x).style.display = 'none'; });
     $('toast').style.opacity = '0';
     var who = auth && auth.currentUser;
-    if (who && who.isAnonymous) {                                // 학생: 입장 기록(번호 확인)을 지우고 나가기
-      F.deleteDoc(F.doc(db, 'sessions', who.uid)).catch(function () {}).then(function () { return A.signOut(auth); }).catch(function () {});
+    if (who && who.isAnonymous) {                                // 학생: 자리를 비우고, 입장 기록(번호 확인)을 지우고 나가기
+      leaveHall().then(function () { return F.deleteDoc(F.doc(db, 'sessions', who.uid)); }).catch(function () {}).then(function () { return A.signOut(auth); }).catch(function () {});
     } else if (who && everyone) A.signOut(auth);                 // 선생님: 로그아웃 단추를 눌렀을 때만 구글 로그아웃
     $('start').style.display = 'flex';
     gate(text, { btn: '다시 들어가기', go: function () { location.reload(); } });
@@ -2436,10 +2509,13 @@
     showDress(who, function (nick, look) {
       showTicket({ title: EXHIBITION.title, nick: nick, artists: countArtists(works), code: who.code }, function () {
         busy('전시관을 준비하고 있어요...');
-        setTimeout(function () {
-          try { openHall(works, look); }
-          catch (e) { console.error(e); showError('3D 화면을 열 수 없어요. 새로고침 하거나 다른 기기로 열어 주세요.'); }
-        }, 30);
+        (who.student ? roomCheck() : Promise.resolve('')).then(function (full) {   // 학생: 들어가기 바로 전에 한 번 더 자리 확인
+          if (full) return who.full(full);
+          return (who.student ? joinHall() : Promise.resolve()).then(function () {
+            try { openHall(works, look); }
+            catch (e) { console.error(e); showError('3D 화면을 열 수 없어요. 새로고침 하거나 다른 기기로 열어 주세요.'); }
+          });
+        });
       });
     });
   }
@@ -2476,9 +2552,13 @@
       step = 'load';
       return Promise.all([F.getDoc(F.doc(db, 'roster', n)), loadExhibition(code)]);
     }).then(function (r) {
+      step = 'room';
+      return roomCheck().then(function (full) { return full ? Promise.reject({ code: 'full', msg: full }) : r; });
+    }).then(function (r) {
       var d = r[0].data() || {}, had = typeof d.nick === 'string' && d.nick.length >= 2;
       visit(r[1], {
-        nick: had ? d.nick : '', look: d.look, locked: had, code: code,
+        nick: had ? d.nick : '', look: d.look, locked: had, code: code, student: true,
+        full: function (msg) { showFull(n, msg); },
         save: function (nick, look) {                         // 별명과 옷차림은 번호에 저장 (다음에 들어와도 그대로)
           if (had && JSON.stringify(normLook(d.look)) === JSON.stringify(look)) return null;
           return F.updateDoc(F.doc(db, 'roster', n), { nick: nick, look: look });
@@ -2486,12 +2566,17 @@
       });
     }).catch(function (e) {
       var c = String(e && e.code || '');
+      if (c === 'full') return showFull(n, e.msg);
       if (c === 'no-exhibition') return askCode('이 코드의 전시관이 없어요. 코드를 다시 확인해 주세요.');
       if (step === 'auth') return askNum(/operation-not-allowed|admin-restricted/.test(c) ? '학생 입장이 아직 열리지 않았어요.\n선생님께 알려 주세요.' : '인터넷 연결을 확인하고 다시 해 주세요.');
       if (step === 'num' && /permission-denied/.test(c)) return askNum('번호가 맞지 않아요.\n선생님께 확인하세요.');
       if (/resource-exhausted/.test(c)) return askNum('오늘 쓸 수 있는 양을 다 썼어요.\n선생님께 알려 주세요.');
       askNum('전시를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.' + (c ? '\n(' + c + ')' : ''));
     });
+  }
+
+  function showFull(n, msg) {                       // 입장 인원이 다 찼을 때
+    gate(msg, { btn: '다시 확인하기', go: function () { checkNum(n); }, sub: '다른 전시관 코드 입력', subGo: function () { goTo(''); } });
   }
 
   /* 선생님: 구글 로그인 → 번호 없이 들어가 미리 보기 (꾸민 모양은 저장하지 않음) */
