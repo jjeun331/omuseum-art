@@ -612,10 +612,12 @@
     if (rtdb) return Promise.resolve(true);
     if (!fbApp || !firebaseConfig.databaseURL) { console.warn('config.js에 databaseURL이 없어서 입장 인원을 세지 않아요.'); return Promise.resolve(false); }
     return import(SDK + 'firebase-database.js').then(function (m) {
-      R = m; rtdb = R.getDatabase(fbApp);
-      R.onValue(R.ref(rtdb, '.info/serverTimeOffset'), function (s) { serverOffset = s.val() || 0; });
-      return true;
-    }, function (e) { console.warn('입장 인원 도구를 불러오지 못했어요', e); return false; });
+      try {                                          // databaseURL이 잘못 들어가 있어도 수업은 멈추지 않게
+        R = m; rtdb = R.getDatabase(fbApp);
+        R.onValue(R.ref(rtdb, '.info/serverTimeOffset'), function (s) { serverOffset = s.val() || 0; });
+        return true;
+      } catch (e) { console.warn('config.js의 databaseURL을 확인해 주세요', e); rtdb = null; return false; }
+    }).catch(function (e) { console.warn('입장 인원 도구를 불러오지 못했어요', e); rtdb = null; return false; });
   }
   function countPeople() {                         // { here: 이 전시관, all: 전체 } (나는 빼고 셈)
     return R.get(R.ref(rtdb, 'presence')).then(function (s) {
@@ -633,14 +635,14 @@
   function roomCheck() {                           // 자리가 있으면 '', 없으면 안내 문구
     return presenceReady().then(function (ok) {
       if (!ok) return '';
-      return countPeople().then(function (n) {
+      return Promise.resolve().then(countPeople).then(function (n) {
         if (n.here >= HALL_LIMIT) return '입장 가능 인원이 다 찼어요.\n다른 반 전시를 먼저 보고 다시 입장해 주세요.';
         if (n.all >= TOTAL_LIMIT) return '지금 전시관 전체에 친구들이 많아요.\n잠시 뒤에 다시 입장해 주세요.';
         return '';
       }, function (e) { console.warn('입장 인원을 세지 못했어요', e); return ''; });   // 세지 못해도 수업은 이어지게
     });
   }
-  function joinHall() {                            // 전시관에 들어갈 때 자리 잡기
+  function joinHall() {                            // 전시관에 들어갈 때 자리 잡기 (잘 안 되어도 입장은 됨)
     return presenceReady().then(function (ok) {
       if (!ok || !auth.currentUser || !auth.currentUser.isAnonymous) return;
       myRef = R.ref(rtdb, 'presence/' + code + '/' + auth.currentUser.uid);
@@ -654,7 +656,7 @@
       beat = setInterval(function () {                                    // 화면을 만지고 있는 동안만 '아직 있어요'
         if (myRef && Date.now() - lastActive < IDLE_MINUTES * 60000) R.set(myRef, { t: R.serverTimestamp() }).catch(function () {});
       }, 60000);
-    });
+    }).catch(function (e) { console.warn('자리를 잡지 못했어요', e); });
   }
   function leaveHall() {                           // 나갈 때 자리 비우기
     clearInterval(beat);
