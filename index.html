@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 우리 학년 작품 전시관 v0.5.2 학생용 (마지막 공간 꾸미기: OM PHOTO STUDIO 포토월(전시 제목 자동, 마지막 공간 이름도 '포토월'), 인사 벽, '나가는 곳' 출구 문과 안내창(붉은 로그아웃 단추), 관람 가능한 전시 안내판, 색색 깃발, 다른 반 전시로 바로 가기. 만남 이모티콘: 3m 안의 친구에게 하트·손인사 보내기, 보낸 뒤 5초 기다리기, 손인사는 캐릭터가 손을 흔듦. 친구 캐릭터 보이기: 같은 방에 있는 친구만 주고받고 가까운 20명까지 별명과 함께 보임, 움직일 때만 1초에 2번 위치 보내기, 선생님도 고른 모양으로 보임, 내 머리 위에는 내 별명이 남색으로 보임. 좋아요·전구 저장: 학생마다 전시별 기록 1개, 다시 들어와도 내가 누른 만큼 보임. 입장 인원 제한: 전시관별 45명·전체 70명, 오래 움직이지 않으면 자동으로 나가기. 12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 좋아요 저장 v0.4.2) -->
+<!-- 우리 학년 작품 전시관 v0.5.3 학생용 (사진 찍기: 포토월 앞 [사진 찍기] → 친구랑 찍기(가까운 친구 5명까지)·우리 반 다 같이(30명까지, 2~3줄 자동 정렬), 3·2·1 하고 손 흔들기, 전시네컷 액자와 날짜 스티커, 서버에 저장하지 않고 내 기기에 저장. 포토월 공간 동시 30명. 마지막 공간 꾸미기: OM PHOTO STUDIO 포토월(전시 제목 자동, 마지막 공간 이름도 '포토월'), 인사 벽, '나가는 곳' 출구 문과 안내창(붉은 로그아웃 단추), 관람 가능한 전시 안내판, 색색 깃발, 다른 반 전시로 바로 가기. 만남 이모티콘: 3m 안의 친구에게 하트·손인사 보내기, 보낸 뒤 5초 기다리기, 손인사는 캐릭터가 손을 흔듦. 친구 캐릭터 보이기: 같은 방에 있는 친구만 주고받고 가까운 20명까지 별명과 함께 보임, 움직일 때만 1초에 2번 위치 보내기, 선생님도 고른 모양으로 보임, 내 머리 위에는 내 별명이 남색으로 보임. 좋아요·전구 저장: 학생마다 전시별 기록 1개, 다시 들어와도 내가 누른 만큼 보임. 입장 인원 제한: 전시관별 45명·전체 70명, 오래 움직이지 않으면 자동으로 나가기. 12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 좋아요 저장 v0.4.2) -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -114,6 +114,37 @@
   #exOut svg, #exitBox svg.ico { width: 22px; height: 22px; flex: none; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   #exitBox #exStay { display: flex; align-items: center; justify-content: center; gap: 6px; }
   #exitBox svg.star { display: inline-block; width: 20px; height: 20px; margin-right: 6px; vertical-align: -3px; fill: #f7c936; stroke: #e0a91c; stroke-width: 1.3; }
+
+  /* 사진 찍기 (포토월 앞에서만 오른쪽 아래에 나옴) */
+  #shotBtn {
+    position: fixed; display: none; align-items: center; gap: 8px; min-height: 56px; padding: 0 20px; border: 0; border-radius: 16px; cursor: pointer; touch-action: none;
+    right: calc(env(safe-area-inset-right, 0px) + 14px); bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+    background: rgba(0,0,0,.45); color: #fff; font-family: inherit; font-size: 19px; font-weight: bold; white-space: nowrap;
+  }
+  #shotBtn:active { background: rgba(0,0,0,.6); }
+  .ico24 { width: 24px; height: 24px; flex: none; fill: none; stroke: #fff; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+  #shotMenu, #shotView { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 8; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(70,64,68,.45); }
+  #shotView { z-index: 9; background: rgba(40,36,38,.75); padding: 10px; }
+  #shotMenu .bCard p { margin-bottom: 14px; }
+  #shotMenu button, #shotView button {
+    width: 100%; min-height: 54px; padding: 8px 14px; border: 0; border-radius: 14px; cursor: pointer; touch-action: manipulation;
+    background: rgba(53,48,45,.78); color: #fff; font-family: inherit; font-size: 18px; font-weight: bold; line-height: 1.3; word-break: keep-all;
+    display: flex; align-items: center; justify-content: center; gap: 6px; flex-direction: column;
+  }
+  #shotMenu button { margin-top: 8px; }
+  #shotMenu button small { font-size: 14px; font-weight: normal; opacity: .9; }
+  #shotMenu button:active, #shotView button:active { background: rgba(53,48,45,.92); }
+  #shotMenu #shotCancel { flex-direction: row; background: rgba(53,48,45,.5); }
+  .sCard { width: min(760px, 100%); max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: #fff; }
+  #shotImg { display: block; width: 100%; min-height: 0; flex: 1 1 auto; object-fit: contain; border-radius: 10px; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+  .sHint { margin: 0; text-align: center; font-size: 14px; color: #6b645f; }
+  .sBtns { display: flex; gap: 8px; }
+  #shotView .sBtns button { flex-direction: row; white-space: nowrap; }
+  @media (max-width: 480px) { #shotView .sBtns button { font-size: 16px; padding: 8px 6px; gap: 4px; } #shotView .ico24 { width: 20px; height: 20px; } }
+  #shotView #shotSave { background: #3f8bd8; }
+  #shotView #shotSave:active { background: #2f74bd; }
+  #shotCount { position: fixed; left: 50%; top: 42%; z-index: 7; transform: translate(-50%, -50%); pointer-events: none; display: none; width: 150px; height: 150px; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; font-size: 96px; font-weight: bold; line-height: 150px; text-align: center; }
+  #shotFlash { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 7; pointer-events: none; background: #fff; opacity: 0; transition: opacity .5s; }
 
   /* 작품 앞에 서면 나오는 안내 */
   #near {
@@ -407,6 +438,29 @@
     <div class="exBtns"><button id="exOut" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8M10 12h10M16.5 8.5 20 12l-3.5 3.5"/></svg>로그아웃</button><button id="exStay" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>계속 둘러보기</button></div>
   </div>
 </div>
+<button id="shotBtn" type="button"><svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.6"/></svg>사진 찍기</button>
+<div id="shotMenu" role="dialog" aria-modal="true" aria-labelledby="shotTitle">
+  <div class="bCard">
+    <h2 id="shotTitle">사진 찍기</h2>
+    <p>포토월 앞에서 기념사진을 찍어요.<br>사진은 내 기기에만 저장돼요.</p>
+    <button id="shotNear" type="button">친구랑 찍기<small id="shotNearSub"></small></button>
+    <button id="shotAll" type="button">우리 반 다 같이<small id="shotAllSub"></small></button>
+    <button id="shotCancel" type="button">닫기</button>
+  </div>
+</div>
+<div id="shotCount" aria-live="assertive"></div>
+<div id="shotFlash"></div>
+<div id="shotView" role="dialog" aria-modal="true" aria-label="찍은 사진">
+  <div class="sCard">
+    <img id="shotImg" alt="찍은 사진">
+    <p class="sHint" id="shotHint">저장이 안 되면 사진을 손가락으로 꾹 눌러 저장하세요.</p>
+    <div class="sBtns">
+      <button id="shotSave" type="button"><svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg>저장하기</button>
+      <button id="shotAgain" type="button"><svg class="ico24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>다시 찍기</button>
+      <button id="shotClose" type="button">닫기</button>
+    </div>
+  </div>
+</div>
 <button id="near" type="button">
   <span class="txt"><span id="nearTitle"></span><span id="nearArtist"></span></span>
   <span class="go">자세히 보기</span>
@@ -557,6 +611,9 @@
   var POS_SEND_MS = 500;     // 움직일 때 내 위치를 보내는 간격 (500 = 1초에 2번). 가만히 있으면 보내지 않아요
   var EMOTE_DISTANCE = 3;    // 이 거리(m) 안에 친구가 있으면 하트·손인사 단추가 나와요
   var EMOTE_WAIT = 5;        // 하트·손인사를 보낸 뒤 다시 보내려면 기다리는 시간(초)
+  var PHOTO_LIMIT = 30;      // 포토월 공간에 동시에 있을 수 있는 사람 수 (단체 사진도 이 수까지)
+  var SHOT_FRIENDS = 5;      // [친구랑 찍기]에 함께 찍히는 가까운 친구 수 (나까지 6명)
+  var SHOT_RANGE = 4;        // [친구랑 찍기]: 이 거리(m) 안의 친구만 함께 찍혀요
   var SAMPLE_FRIENDS = 5;    // 샘플 전시 로비에서 걸어 다니는 연습 친구 수 (Firebase 없이 친구 모습 시험용)
   var PHOTOZONE_TEXT = '전시를 모두 보았어요!\n친구들과 함께 기념사진을 남겨 보세요.';
   var BAD_WORDS = [           // 별명에 쓸 수 없는 말 (띄어쓰기를 빼고 비교합니다. 더 넣고 싶으면 '낱말', 처럼 이어 쓰세요)
@@ -1398,7 +1455,7 @@
      ===================================================================== */
   var PW_W = 9.66, PW_H = 5.35;                             // 포토월 크기 (그림 1448×802와 같은 비율)
   var PLATE = { x: 725, y: 410, w: 500, h: 74 };            // 그림 속 노란 제목판 가운데와 글자가 들어갈 크기 (픽셀)
-  var exitSpot = null, boardTex = null, boardCanvas = null, others = null;
+  var exitSpot = null, boardTex = null, boardCanvas = null, others = null, photoWallTex = null;
 
   function drawPhotoWall(c, img) {                          // 포토월 그림 + 전시 제목
     var g = c.getContext('2d');
@@ -1472,7 +1529,7 @@
     /* ---------- 정면: 포토월 ---------- */
     var pc = document.createElement('canvas'); pc.width = 1448; pc.height = 802;
     drawPhotoWall(pc, null);
-    var ptex = canvasTexture(pc, true);
+    var ptex = photoWallTex = canvasTexture(pc, true);
     ptex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     var wall = new THREE.Mesh(new THREE.PlaneGeometry(PW_W, PW_H), new THREE.MeshBasicMaterial({ map: ptex }));
     wall.position.set(0, PW_H / 2, zF + 0.03);
@@ -2293,6 +2350,7 @@
 
   window.addEventListener('keydown', function (e) {
     if (guiding) return;
+    if (shooting) return;
     if (viewing) { if (e.code === 'Escape') closeViewer(); return; }
     if (paused) { if (e.code === 'Escape') { closeMenu(); closeBye(); closeExit(); } return; }
     keys[e.code] = true;
@@ -2307,7 +2365,7 @@
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
-  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('contextmenu', function (e) { if (e.target.id !== 'shotImg') e.preventDefault(); });   // 찍은 사진은 꾹 눌러 저장할 수 있게
 
   /* 벽에 부딪히는지 검사 (forCamera: 카메라는 의자처럼 낮은 물건 위로 지나감) */
   function blocked(x, z, forCamera) {
@@ -2705,6 +2763,7 @@
     posTick();
     friendsTick(dt);
     checkExit();
+    checkShot();
   }
 
   /* =====================================================================
@@ -2746,7 +2805,7 @@
     posRoom = key;
     posOff.forEach(function (f) { f(); }); posOff = [];
     Object.keys(friends).forEach(dropFriend);
-    if (sampleMode) { bots(cur === -1); return; }
+    if (sampleMode) { bots(cur === -1 || cur === PHOTO_INDEX); return; }
     var old = posRef;
     if (old) { R.onDisconnect(old).cancel().catch(noop); R.remove(old).catch(noop); }
     posRef = R.ref(rtdb, 'pos/' + code + '/' + key + '/' + myUid);
@@ -2754,6 +2813,16 @@
     var room = R.ref(rtdb, 'pos/' + code + '/' + key);
     function got(s) { friendData(s.key, s.val()); }
     posOff.push(R.onChildAdded(room, got), R.onChildChanged(room, got), R.onChildRemoved(room, function (s) { dropFriend(s.key); }));
+    if (cur === PHOTO_INDEX) photoRoomCheck(room);
+  }
+  function photoRoomCheck(room) {                           // 포토월 공간은 동시에 PHOTO_LIMIT명까지
+    R.get(room).then(function (s) {
+      var v = s.val() || {}, now = Date.now() + serverOffset, n = 0;
+      Object.keys(v).forEach(function (u) { if (u !== myUid && v[u] && (!v[u].t || now - v[u].t < FRIEND_STALE)) n++; });
+      if (n < PHOTO_LIMIT || currentRoom !== PHOTO_INDEX || ended) return;
+      warp(0, -(PHOTO_INDEX - 1) * STEP - D + 4, Math.PI);  // 앞 전시실로 돌아가기
+      toast('포토월에 친구들이 많아요. 잠시 뒤에 다시 와 주세요', 4000);
+    }).catch(noop);
   }
 
   function writeFull() {                                    // 내 캐릭터 전체(별명·옷차림 포함) 보내기
@@ -2907,7 +2976,9 @@
         hair: HAIR_STYLES[i % HAIR_STYLES.length][0], hairColor: HAIR_COLORS[i % 2][0], top: (i + 1) % TOP_COLORS.length,
         bottom: (i % 2 ? 'skirt' : 'pants') + (i % 3), item: ITEMS[(i + 1) % ITEMS.length][0]
       };
-      botList.push({ uid: 'bot' + i, nick: '연습 친구' + (i + 1), look: lookCode(L), x: -4 + i * 2.4, z: 9 + rnd() * 3, h: 0, wait: rnd() * 3, goal: null, rnd: rnd });
+      var inPhoto = currentRoom === PHOTO_INDEX, zf = -PHOTO_INDEX * STEP - D;
+      botList.push({ uid: 'bot' + i, nick: '연습 친구' + (i + 1), look: lookCode(L), x: -4 + i * 2.4, z: inPhoto ? zf + 6 + rnd() * 4 : 9 + rnd() * 3, h: 0, wait: rnd() * 3, goal: null, rnd: rnd,
+        area: inPhoto ? { x: -5, w: 10, z: zf + 3, d: 10 } : { x: -6, w: 14, z: 8, d: 12 } });
     }
     botSent = 0;
   }
@@ -2920,7 +2991,7 @@
       if (b.wait > 0) { b.wait -= dt; return; }
       if (!b.goal) {                                          // 갈 곳 고르기 (벽이나 소파가 아닌 곳)
         for (var k = 0; k < 10 && !b.goal; k++) {
-          var gx = -6 + b.rnd() * 14, gz = 8 + b.rnd() * 12;
+          var gx = b.area.x + b.rnd() * b.area.w, gz = b.area.z + b.rnd() * b.area.d;
           if (!blocked(gx, gz)) b.goal = { x: gx, z: gz };
         }
         if (!b.goal) return;
@@ -3104,7 +3175,7 @@
   function moveTo(c) {                                      // 다른 반 전시로 가기
     closeExit();
     ended = true; started = false; keys = {};
-    ['joy', 'topBtns', 'near', 'tip', 'emo'].forEach(function (x) { $(x).style.display = 'none'; });
+    ['joy', 'topBtns', 'near', 'tip', 'emo', 'shotBtn'].forEach(function (x) { $(x).style.display = 'none'; });
     busy('다른 반 전시로 가고 있어요...');
     var who = auth && auth.currentUser;
     function go() {
@@ -3114,6 +3185,186 @@
     if (who && who.isAnonymous) flushVotes().catch(noop).then(stopFriends).then(leaveHall).then(go, go);   // 좋아요 저장 → 친구 화면에서 나가기 → 자리 비우기
     else stopFriends().then(go, go);
   }
+
+  /* =====================================================================
+     사진 찍기 (v0.5.3)
+     - 포토월 앞에서 [사진 찍기] → [친구랑 찍기] 또는 [우리 반 다 같이]
+     - 3·2·1 하는 동안 내 캐릭터가 손을 흔들고, 사진 속 캐릭터들도 손을 든 모습
+     - 사진 속에서만 캐릭터를 줄 세움 (실제로 줄 설 필요 없음). 포토월 정면을 향해 고정된 카메라
+     - 전시네컷 액자(frame.png)의 사진 칸에 넣고 날짜 스티커를 붙임. 서버에 저장하지 않음
+     ===================================================================== */
+  var SHOT = { x: 160, y: 220, w: 1130, h: 619, r: 44 };   // frame.png(1448×1086) 속 사진 칸
+  var shooting = false, shotShown = false, shotMode = 'near', shotBlob = null, shotUrl = '', shotName = '', framePic = null;
+  function loadFrame() {
+    if (!framePic) framePic = new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = no; i.src = 'frame.png'; });
+    return framePic;
+  }
+  function checkShot() {                                    // 포토월 쪽 절반에 들어오면 [사진 찍기]
+    var on = started && !shooting && currentRoom === PHOTO_INDEX && pz < -PHOTO_INDEX * STEP - D + 15;
+    if (on !== shotShown) { shotShown = on; $('shotBtn').style.display = on ? 'flex' : 'none'; if (on) { $('tip').style.opacity = '0'; loadFrame().catch(noop); } }
+  }
+  function shotPeople(mode) {                               // 함께 찍힐 사람: 나 + 친구들 (가까운 순)
+    var now = Date.now() + serverOffset, list = [];
+    Object.keys(friends).forEach(function (uid) {
+      var f = friends[uid];
+      if (f.t && now - f.t > FRIEND_STALE) return;
+      var d = Math.hypot(f.x - px, f.z - pz);
+      if (mode === 'near' && d > SHOT_RANGE) return;
+      list.push({ look: f.lk, d: d });
+    });
+    list.sort(function (a, b) { return a.d - b.d; });
+    list = list.slice(0, mode === 'near' ? SHOT_FRIENDS : PHOTO_LIMIT - 1);
+    return [{ look: myLook, me: true }].concat(list);
+  }
+  function openShotMenu() {
+    if (!started || shooting) return;
+    paused = true; keys = {}; jx = jy = 0;
+    var near = shotPeople('near').length - 1, all = shotPeople('all').length - 1;
+    $('shotNearSub').textContent = near ? '가까이 있는 친구 ' + near + '명과 함께' : '가까이 있는 친구가 없어요 (나 혼자 찍혀요)';
+    $('shotAllSub').textContent = all ? '포토월에 있는 친구 ' + all + '명 모두 함께' : '포토월에 친구가 없어요 (나 혼자 찍혀요)';
+    $('shotMenu').style.display = 'flex';
+  }
+  function closeShotMenu() { if ($('shotMenu').style.display !== 'flex') return; $('shotMenu').style.display = 'none'; paused = false; redraw = true; }
+  onTap($('shotBtn'), openShotMenu);
+  onTap($('shotCancel'), closeShotMenu);
+  onTap($('shotNear'), function () { startShot('near'); });
+  onTap($('shotAll'), function () { startShot('all'); });
+
+  function startShot(mode) {                                // 3·2·1 → 손 흔들기 → 찰칵
+    closeShotMenu();
+    shotMode = mode; shooting = true; keys = {}; jx = jy = 0;
+    joy.style.display = 'none'; $('shotBtn').style.display = 'none'; shotShown = false;
+    var n = 3, box = $('shotCount');
+    box.style.display = 'block';
+    (function tick() {
+      if (ended) { box.style.display = 'none'; shooting = false; return; }
+      box.textContent = n;
+      if (n === 1) me.wave(1.8);
+      if (n-- > 0) return setTimeout(tick, 800);
+      box.style.display = 'none';
+      $('shotFlash').style.transition = 'none'; $('shotFlash').style.opacity = '1';
+      setTimeout(function () {
+        var people = shotPeople(mode);
+        loadFrame().then(function (fr) { return makePhoto(people, fr); }).then(showPhoto, function (e) {
+          console.warn('사진을 만들지 못했어요', e);
+          endShot(); toast('사진을 만들지 못했어요. 다시 해 볼까요?', 3000);
+        });
+        $('shotFlash').style.transition = 'opacity .6s'; $('shotFlash').style.opacity = '0';
+      }, 60);
+    })();
+  }
+  function endShot() { shooting = false; if (started) joy.style.display = 'block'; }
+
+  /* 사진 속 장면: 포토월 + 회색 바닥 + 줄 선 캐릭터들 */
+  function makePhoto(people, frame) {
+    var n = people.length, rows = n <= 7 ? 1 : n <= 16 ? 2 : 3, gap = rows === 1 ? 0.54 : 0.5;
+    var sc = new THREE.Scene(), made = [];
+    sc.background = new THREE.Color(0xf3f3f6);
+    sc.add(new THREE.AmbientLight(0xffffff, 0.85));
+    var sun = new THREE.DirectionalLight(0xffffff, 0.5); sun.position.set(2, 5, 9); sc.add(sun);
+    var wallM = new THREE.Mesh(new THREE.PlaneGeometry(PW_W, PW_H), new THREE.MeshBasicMaterial({ map: photoWallTex }));
+    wallM.position.set(0, PW_H / 2, 0); sc.add(wallM);
+    var backM = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), new THREE.MeshBasicMaterial({ color: 0xf6f6f8 }));
+    backM.position.set(0, 8, -0.05); sc.add(backM);
+    var floorG = new THREE.PlaneGeometry(60, 40), floorM = new THREE.Mesh(floorG, floorRoomMat);
+    floorM.rotation.x = -Math.PI / 2; floorM.position.z = 10; sc.add(floorM);
+
+    /* 자리 정하기: 앞줄부터 채우고, 나는 앞줄 가운데. 뒷줄은 조금 높이 서고 앞줄 사이로 얼굴이 보이게 엇갈림 */
+    var counts = [], left = n;
+    for (var r = 0; r < rows; r++) { var c = Math.ceil(left / (rows - r)); counts.push(c); left -= c; }
+    var spots = [];
+    counts.forEach(function (cnt, r) {
+      var row = [];
+      var shift = (cnt - counts[0]) % 2 === 0 ? (r % 2 ? gap / 2 : 0) : 0;   // 앞줄 친구들 머리 사이로 얼굴이 보이게 반 칸씩 엇갈림
+      for (var k = 0; k < cnt; k++) row.push({ x: (k - (cnt - 1) / 2) * gap + shift, r: r });
+      row.sort(function (a, b) { return Math.abs(a.x) - Math.abs(b.x); });
+      spots = spots.concat(row);
+    });
+    var widest = Math.max.apply(null, counts) * gap + 0.4;
+
+    /* 카메라: 가슴 높이에서 포토월 정면. 캐릭터가 사진 아래쪽 절반, 위에 미술관·전시 제목이 작게 */
+    var aspect = SHOT.w / SHOT.h, V = 34, camY = 0.95;
+    var hHalf = Math.atan(Math.tan(V / 2 * Math.PI / 180) * aspect);
+    var viewW = Math.max(rows === 1 ? 2.4 : 4.8, widest / (rows === 1 ? 0.7 : 0.74));           // 앞줄 자리에서 보이는 가로 길이 (왼쪽 아래 곰 스티커에 가리지 않게 여유)
+    var dist = viewW / 2 / Math.tan(hHalf);
+    var tilt = V / 2 * Math.PI / 180 - Math.atan((camY - 0.7) / dist);      // 앞줄 가슴(0.7m)이 사진 아래 끝에 오게 위로 기울임
+    var zf = Math.max(0.6, ((rows === 1 ? 3.65 : 4.6) - camY) / Math.tan(V / 2 * Math.PI / 180 + tilt) - dist);   // 벽 위쪽(한 줄: 깃발·미술관까지, 여러 줄: 간판까지)이 보이게 앞줄을 벽에서 띄움
+    var cam = new THREE.PerspectiveCamera(V, aspect, 0.1, 80);
+    cam.position.set(-viewW * 0.05, camY, zf + dist); cam.rotation.x = tilt;   // 곰 스티커를 피해 무리를 살짝 오른쪽으로
+
+    var rnd = mulberry32(Date.now() % 100000);
+    people.forEach(function (p, i) {
+      var s = spots[i], ch = makeCharacter(lookFrom(p.look), true);
+      var x = s.x, z = zf - s.r * 0.6, y = s.r * 0.5;                    // 뒷줄은 머리 하나만큼 높이 (계단에 선 것처럼)
+      ch.group.position.set(x, y, z);
+      ch.group.rotation.y = Math.atan2(-x, cam.position.z - z) * 0.7 + (rnd() - 0.5) * 0.12;   // 카메라 쪽을 바라봄
+      ch.wave(1.8); ch.step(0.3 + rnd() * 0.35, 0);                      // 손을 든 순간
+      sc.add(ch.group); made.push(ch);
+    });
+
+    /* 2배 크기로 그린 뒤 줄여서 매끈하게 */
+    var W = SHOT.w * 2, H = SHOT.h * 2, rt = new THREE.WebGLRenderTarget(W, H), buf = new Uint8Array(W * H * 4);
+    renderer.setRenderTarget(rt); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf); renderer.setRenderTarget(null);
+    rt.dispose(); made.forEach(function (ch) { ch.dispose(); });
+    wallM.geometry.dispose(); wallM.material.dispose(); backM.geometry.dispose(); backM.material.dispose(); floorG.dispose();
+    var raw = document.createElement('canvas'); raw.width = W; raw.height = H;
+    var rg = raw.getContext('2d'), img = rg.createImageData(W, H);
+    for (var yy = 0; yy < H; yy++) img.data.set(buf.subarray((H - 1 - yy) * W * 4, (H - yy) * W * 4), yy * W * 4);   // 위아래 뒤집기
+    rg.putImageData(img, 0, 0);
+
+    /* 액자에 넣기 + 날짜 스티커 */
+    var out = document.createElement('canvas'); out.width = frame.naturalWidth || 1448; out.height = frame.naturalHeight || 1086;
+    var g = out.getContext('2d'), k = out.width / 1448;
+    g.save();
+    g.beginPath();
+    var X = SHOT.x * k, Y = SHOT.y * k, SW = SHOT.w * k, SH = SHOT.h * k, RR = SHOT.r * k;
+    g.moveTo(X + RR, Y); g.arcTo(X + SW, Y, X + SW, Y + SH, RR); g.arcTo(X + SW, Y + SH, X, Y + SH, RR); g.arcTo(X, Y + SH, X, Y, RR); g.arcTo(X, Y, X + SW, Y, RR); g.closePath();
+    g.clip(); g.imageSmoothingQuality = 'high'; g.drawImage(raw, X, Y, SW, SH);
+    g.restore();
+    g.drawImage(frame, 0, 0, out.width, out.height);
+    var d = new Date(), day = d.getFullYear() + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + ('0' + d.getDate()).slice(-2);
+    var px1 = 1003 * k, py1 = 953 * k, pw = 294 * k, ph = 76 * k;           // 오른쪽 아래 흰 알약 스티커
+    g.save();
+    g.shadowColor = 'rgba(60,120,190,.35)'; g.shadowBlur = 10 * k; g.shadowOffsetY = 3 * k;
+    g.beginPath(); g.moveTo(px1 + ph / 2, py1); g.lineTo(px1 + pw - ph / 2, py1); g.arc(px1 + pw - ph / 2, py1 + ph / 2, ph / 2, -Math.PI / 2, Math.PI / 2);
+    g.lineTo(px1 + ph / 2, py1 + ph); g.arc(px1 + ph / 2, py1 + ph / 2, ph / 2, Math.PI / 2, Math.PI * 1.5); g.closePath();
+    g.fillStyle = '#ffffff'; g.fill();
+    g.restore();
+    g.fillStyle = '#2b4a80'; g.font = 'bold ' + Math.round(44 * k) + 'px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(day, px1 + pw / 2, py1 + ph / 2 + 2 * k);
+    shotName = '전시네컷 ' + day + '.jpg';
+    return new Promise(function (ok, no) { out.toBlob(function (b) { if (b) ok(b); else no(new Error('사진 만들기 실패')); }, 'image/jpeg', 0.92); });
+  }
+
+  function showPhoto(blob) {
+    if (shotUrl) URL.revokeObjectURL(shotUrl);
+    shotBlob = blob; shotUrl = URL.createObjectURL(blob);
+    $('shotImg').src = shotUrl;
+    $('shotView').style.display = 'flex';
+    paused = true; keys = {};
+  }
+  function closePhoto() {
+    $('shotView').style.display = 'none';
+    paused = false; redraw = true;
+    endShot();
+  }
+  function savePhoto() {                                    // 아이폰·아이패드: 공유 창의 [이미지 저장] / 안드로이드·컴퓨터: 바로 내려받기
+    if (!shotBlob) return;
+    var file = null;
+    try { file = new File([shotBlob], shotName, { type: 'image/jpeg' }); } catch (e) {}
+    var apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (apple && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(function (e) { if (!e || e.name !== 'AbortError') $('shotHint').textContent = '사진을 손가락으로 꾹 눌러 [사진 앱에 저장]을 눌러 주세요.'; });
+      return;
+    }
+    var a = document.createElement('a');
+    a.href = shotUrl; a.download = shotName;
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('사진을 저장했어요', 2000);
+  }
+  $('shotSave').addEventListener('click', savePhoto);       // 공유 창은 '누르기'에서 바로 열어야 해서 click으로
+  onTap($('shotAgain'), function () { closePhoto(); openShotMenu(); });
+  onTap($('shotClose'), closePhoto);
 
   /* =====================================================================
      화면 크기 맞추기 (가로·세로 모두)
@@ -3205,8 +3456,9 @@
   function exitHall(text, everyone) {
     ended = true; started = false; keys = {}; jx = jy = 0;
     closeMenu(); closeBye(); closeExit(); paused = false;
+    ['shotMenu', 'shotView', 'shotCount'].forEach(function (x) { $(x).style.display = 'none'; }); shooting = false;
     if (viewing) closeViewer();
-    ['joy', 'topBtns', 'near', 'tip', 'emo'].forEach(function (x) { $(x).style.display = 'none'; });
+    ['joy', 'topBtns', 'near', 'tip', 'emo', 'shotBtn'].forEach(function (x) { $(x).style.display = 'none'; });
     $('toast').style.opacity = '0';
     var who = auth && auth.currentUser, gone = stopFriends();     // 친구 화면에서 내 캐릭터 지우기 (로그아웃보다 먼저)
     if (who && who.isAnonymous) {                                // 학생: 자리를 비우고, 입장 기록(번호 확인)을 지우고 나가기
