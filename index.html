@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 우리 학년 작품 전시관 v0.5.0 학생용 (친구 캐릭터 보이기: 같은 방에 있는 친구만 주고받고 가까운 20명까지 별명과 함께 보임, 움직일 때만 1초에 2번 위치 보내기, 선생님도 고른 모양으로 보임. 좋아요·전구 저장: 학생마다 전시별 기록 1개, 다시 들어와도 내가 누른 만큼 보임. 입장 인원 제한: 전시관별 45명·전체 70명, 오래 움직이지 않으면 자동으로 나가기. 12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 좋아요 저장 v0.4.2) -->
+<!-- 우리 학년 작품 전시관 v0.5.0 학생용 (친구 캐릭터 보이기: 같은 방에 있는 친구만 주고받고 가까운 20명까지 별명과 함께 보임, 움직일 때만 1초에 2번 위치 보내기, 선생님도 고른 모양으로 보임, 내 머리 위에는 내 별명이 남색으로 보임. 좋아요·전구 저장: 학생마다 전시별 기록 1개, 다시 들어와도 내가 누른 만큼 보임. 입장 인원 제한: 전시관별 45명·전체 70명, 오래 움직이지 않으면 자동으로 나가기. 12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 좋아요 저장 v0.4.2) -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -2559,12 +2559,12 @@
   }
 
   /* 머리 위 별명 (멀면 작게, 가까우면 크게 보임. 벽 뒤에서는 가려짐) */
-  function nameTag(text) {
+  function nameTag(text, color) {                          // color: 별명표 바탕색 (친구는 진한 회색, 나는 남색)
     var c = document.createElement('canvas'), g = c.getContext('2d');
     g.font = 'bold 40px ' + FONT;
     var w = Math.ceil(g.measureText(text).width) + 48, h = 64, r = 30;
     c.width = w; c.height = h; g = c.getContext('2d');
-    g.fillStyle = 'rgba(45,40,38,.62)';
+    g.fillStyle = color || 'rgba(45,40,38,.62)';
     g.beginPath(); g.moveTo(r, 2); g.lineTo(w - r, 2); g.arc(w - r, h / 2, r, -Math.PI / 2, Math.PI / 2); g.lineTo(r, h - 2); g.arc(r, h / 2, r, Math.PI / 2, Math.PI * 1.5); g.fill();
     g.fillStyle = '#ffffff'; g.font = 'bold 40px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(text, w / 2, h / 2 + 2);
@@ -2573,6 +2573,10 @@
     s.renderOrder = 6;
     return s;
   }
+  var myTag = nameTag(myNick, 'rgba(37,52,110,.88)');      // 내 별명 (남색, 내 화면에서 나를 찾기 쉽게)
+  myTag.scale.multiplyScalar(0.55);                        // 카메라 바로 앞이라 작게, 머리 바로 위에 (화면 가운데를 가리지 않게)
+  myTag.position.y = 1.62;
+  me.group.add(myTag);
   function build(f) {
     f.char = makeCharacter(lookFrom(f.lk), true);
     var tag = nameTag(f.nick);
