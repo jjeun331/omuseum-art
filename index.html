@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 우리 학년 작품 전시관 v0.5.0 학생용 (친구 캐릭터 보이기: 같은 방에 있는 친구만 주고받고 가까운 20명까지 별명과 함께 보임, 움직일 때만 1초에 2번 위치 보내기, 선생님도 고른 모양으로 보임, 내 머리 위에는 내 별명이 남색으로 보임. 좋아요·전구 저장: 학생마다 전시별 기록 1개, 다시 들어와도 내가 누른 만큼 보임. 입장 인원 제한: 전시관별 45명·전체 70명, 오래 움직이지 않으면 자동으로 나가기. 12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 좋아요 저장 v0.4.2) -->
+<!-- 우리 학년 작품 전시관 v0.5.1 학생용 (만남 이모티콘: 3m 안의 친구에게 하트·손인사 보내기, 보낸 뒤 5초 기다리기, 손인사는 캐릭터가 손을 흔듦. 친구 캐릭터 보이기: 같은 방에 있는 친구만 주고받고 가까운 20명까지 별명과 함께 보임, 움직일 때만 1초에 2번 위치 보내기, 선생님도 고른 모양으로 보임, 내 머리 위에는 내 별명이 남색으로 보임. 좋아요·전구 저장: 학생마다 전시별 기록 1개, 다시 들어와도 내가 누른 만큼 보임. 입장 인원 제한: 전시관별 45명·전체 70명, 오래 움직이지 않으면 자동으로 나가기. 12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 좋아요 저장 v0.4.2) -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -111,6 +111,25 @@
   #near .go { display: block; padding: 14px 0; border-radius: 12px; background: #c0392b; color: #fff; font-size: 17px; font-weight: bold; }
 
   @media (max-height: 430px) { #near { width: min(170px, calc(100vw - var(--joy) - 62px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); } }
+
+  /* 만남 이모티콘: 가까운 친구가 있을 때만 오른쪽 가운데에 나옴 */
+  #emo {
+    position: fixed; display: none; flex-direction: column; align-items: center; gap: 10px; touch-action: none;
+    right: calc(env(safe-area-inset-right, 0px) + 14px); top: 50%; transform: translateY(-50%);
+  }
+  #emoTo {
+    max-width: 120px; padding: 4px 10px; border-radius: 10px; background: rgba(0,0,0,.45); color: #fff;
+    font-size: 14px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  }
+  #emo button {
+    position: relative; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; touch-action: none;
+    background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center;
+  }
+  #emo button:active { background: rgba(0,0,0,.6); }
+  #emo button:disabled { opacity: .45; cursor: default; }
+  #emo svg { width: 34px; height: 34px; display: block; }
+  #emo .cnt { position: absolute; right: -4px; top: -4px; min-width: 22px; height: 22px; border-radius: 11px; background: #fff; color: #35302d; font-size: 13px; font-weight: bold; line-height: 22px; }
+  @media (max-height: 430px) { #emo { gap: 6px; top: 44%; } #emo button { width: 50px; height: 50px; } #emo svg { width: 28px; height: 28px; } }
 
   /* 잠깐 나오는 알림 */
   #toast {
@@ -365,6 +384,11 @@
   <span class="txt"><span id="nearTitle"></span><span id="nearArtist"></span></span>
   <span class="go">자세히 보기</span>
 </button>
+<div id="emo">
+  <div id="emoTo"></div>
+  <button id="emoHeart" type="button" aria-label="하트 보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff6b86" stroke="#fff" stroke-width="1.6" d="M12 21C5 15.5 2 12.3 2 8.4 2 5.4 4.3 3 7.2 3 9.1 3 10.9 4 12 5.7 13.1 4 14.9 3 16.8 3 19.7 3 22 5.4 22 8.4 22 12.3 19 15.5 12 21Z"/></svg></button>
+  <button id="emoWave" type="button" aria-label="손인사 보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#ffd27a" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"><path d="M7.5 12.2V6.3a1.4 1.4 0 0 1 2.8 0V11V4.6a1.4 1.4 0 0 1 2.8 0V11V5.4a1.4 1.4 0 0 1 2.8 0V12V8.3a1.4 1.4 0 0 1 2.8 0v6.2c0 4-2.7 6.9-6.4 6.9-2.6 0-4.3-1.3-5.6-3.3l-2.4-3.8a1.4 1.4 0 0 1 2.3-1.6Z"/></g><path fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" d="M3.2 6.2c.4-1.4 1.2-2.5 2.4-3.2M20.6 3.4c1 .9 1.6 2 1.8 3.3"/></svg></button>
+</div>
 <div id="toast" role="status"></div>
 
 <div id="viewer" role="dialog" aria-modal="true" aria-labelledby="vTitle">
@@ -504,6 +528,8 @@
   var AUTO_EXIT_MINUTES = 120;   // 전시관에 들어온 뒤 이 시간(분)이 지나면 자동으로 나가요 (10분 전에 미리 알려 줌)
   var FRIENDS_ON_SCREEN = 20;   // 같은 방에서 화면에 보여 줄 친구 수 (가까운 친구부터)
   var POS_SEND_MS = 500;     // 움직일 때 내 위치를 보내는 간격 (500 = 1초에 2번). 가만히 있으면 보내지 않아요
+  var EMOTE_DISTANCE = 3;    // 이 거리(m) 안에 친구가 있으면 하트·손인사 단추가 나와요
+  var EMOTE_WAIT = 5;        // 하트·손인사를 보낸 뒤 다시 보내려면 기다리는 시간(초)
   var SAMPLE_FRIENDS = 5;    // 샘플 전시 로비에서 걸어 다니는 연습 친구 수 (Firebase 없이 친구 모습 시험용)
   var PHOTOZONE_TEXT = '전시를 모두 보았어요!\n친구들과 함께 기념사진을 남겨 보세요.';
   var BAD_WORDS = [           // 별명에 쓸 수 없는 말 (띄어쓰기를 빼고 비교합니다. 더 넣고 싶으면 '낱말', 처럼 이어 쓰세요)
@@ -972,7 +998,7 @@
     g.add(shadow);
     if (light) mergeParts(g, [armL, armR, legL, legR, shadow]);
 
-    var phase = 0, swing = 0;
+    var phase = 0, swing = 0, waveT = 0, waveLen = 0;
     return {
       group: g,
       step: function (dt, speed) {                                                        // speed: 0(멈춤) ~ 1(걷기)
@@ -980,7 +1006,15 @@
         swing += ((speed > 0.02 ? 0.25 + speed * 0.4 : 0) - swing) * Math.min(1, dt * 10);
         var a = Math.sin(phase) * swing;
         legL.rotation.x = a; legR.rotation.x = -a; armL.rotation.x = -a; armR.rotation.x = a;
+        armR.rotation.z = 0.22;
+        if (waveT < waveLen) {                                                            // 손인사: 오른팔을 들어 흔들기
+          waveT += dt;
+          var b = Math.max(0, Math.min(1, waveT * 6, (waveLen - waveT) * 5));
+          armR.rotation.z = 0.22 + b * (2.35 + 0.32 * Math.sin(waveT * 13));
+          armR.rotation.x = a * (1 - b);
+        }
       },
+      wave: function (sec) { waveT = 0; waveLen = sec || 1.6; },                         // 사진 찍기(v0.5.3)에서도 씀
       dispose: function () {                                                              // 미리 보기에서 바꿀 때 메모리 비우기
         g.traverse(function (o) {
           if (o.geometry) o.geometry.dispose();
@@ -2479,7 +2513,7 @@
   }
 
   function startFriends() {
-    if (sampleMode) { posOn = true; posRoom = null; posSwitch(currentRoom); return; }
+    if (sampleMode) { myUid = 'me'; posOn = true; posRoom = null; posSwitch(currentRoom); return; }
     if (!auth.currentUser) return;
     presenceReady().then(function (ok) {                    // Realtime Database에 연결하지 못하면 혼자 관람 (수업은 이어짐)
       if (!ok || ended || !auth.currentUser) return;
@@ -2550,6 +2584,11 @@
     var lk = typeof v.l === 'string' ? v.l : '', nk = safeNick(v.n);
     if (f.char && (lk !== f.lk || nk !== f.nick)) unbuild(f);  // 옷차림이나 별명이 바뀌면 다시 만들기
     f.lk = lk; f.nick = nk;
+    if (typeof v.es === 'number' && v.es !== f.es) {          // 새 이모티콘 (들어오기 전에 보낸 옛것은 보여 주지 않음)
+      var fresh = f.es !== undefined || Date.now() + serverOffset - v.es < 4000;
+      f.es = v.es;
+      if (fresh && (v.e === 'h' || v.e === 'w')) showEmote(f, v.e, typeof v.et === 'string' ? v.et : '');
+    }
   }
   function dropFriend(uid) {
     var f = friends[uid];
@@ -2611,6 +2650,7 @@
       if (!f.offAt) f.offAt = now;
       else if (now - f.offAt > 20000) unbuild(f);           // 오래 안 보이면 메모리 비우기
     });
+    emoTarget(list[0] && list[0].want && list[0].char && list[0].d <= EMOTE_DISTANCE * EMOTE_DISTANCE ? list[0] : null);
     if (list.length !== shownCount) {
       shownCount = list.length;
       $('hudFriends').textContent = list.length ? '함께 보는 친구 ' + list.length + '명' : '';
@@ -2620,6 +2660,7 @@
   /* 친구 움직이기: 받은 자리까지 걷는 속도로 부드럽게 따라감 */
   function friendsTick(dt) {
     if (sampleMode) botTick(dt);
+    popsTick(dt);
     var now = Date.now();
     if (now - pickAt > 500) { pickAt = now; pickFriends(); }
     var made = false;
@@ -2657,6 +2698,9 @@
   function botTick(dt) {
     if (!botList.length) return;
     botList.forEach(function (b) {
+      if (Math.hypot(b.x - px, b.z - pz) < EMOTE_DISTANCE) {   // 내가 가까이 오면 멈춰서 나를 바라봄 (이모티콘 시험하기 좋게)
+        b.wait = Math.max(b.wait, 1.5); b.goal = null; b.h = Math.atan2(px - b.x, pz - b.z);
+      }
       if (b.wait > 0) { b.wait -= dt; return; }
       if (!b.goal) {                                          // 갈 곳 고르기 (벽이나 소파가 아닌 곳)
         for (var k = 0; k < 10 && !b.goal; k++) {
@@ -2676,6 +2720,120 @@
     botSent = now;
     botList.forEach(function (b) { friendData(b.uid, { x: r2(b.x), z: r2(b.z), h: r2(b.h), n: b.nick, l: b.look, t: now }); });
   }
+
+  /* =====================================================================
+     만남 이모티콘 (v0.5.1): 3m 안의 가장 가까운 친구에게 하트·손인사
+     - 내 pos 자리에 e(종류 h: 하트, w: 손인사), et(받는 친구 ID), es(보낸 시각)를 함께 씀 → 같은 방 친구 모두가 봄
+     - 글자는 보내지 않고 고정 그림 2가지만. 보낸 뒤 EMOTE_WAIT초 동안 단추가 쉼 (서버 규칙도 2초 안에 다시 보내기를 막음)
+     ===================================================================== */
+  var emoFriend = null, emoReady = 0, emoShown = false, pops = [];
+  function particle(name) {                                 // 별명 뒤에 '이'/'가' (숫자로 끝나면 읽는 소리로: 1 일 → '이')
+    var c = name.charAt(name.length - 1);
+    if (/[0-9]/.test(c)) return '013678'.indexOf(c) >= 0 ? '이' : '가';
+    return /[가-힣]/.test(c) && (c.charCodeAt(0) - 0xAC00) % 28 ? '이' : '가';
+  }
+  function iconTex(kind) {                                  // 하트, 손 그림 (한 번만 그려서 함께 씀)
+    return textTexture(128, 128, function (g) {
+      g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = '#ffffff';
+      if (kind === 'h') {
+        g.translate(8, 10); g.scale(4.6, 4.6);
+        var p = new Path2D('M12 21C5 15.5 2 12.3 2 8.4 2 5.4 4.3 3 7.2 3 9.1 3 10.9 4 12 5.7 13.1 4 14.9 3 16.8 3 19.7 3 22 5.4 22 8.4 22 12.3 19 15.5 12 21Z');
+        g.lineWidth = 1.5; g.stroke(p); g.fillStyle = '#ff5c7a'; g.fill(p);
+      } else {
+        g.translate(6, 4); g.scale(4.8, 4.8);
+        var q = new Path2D('M7.5 12.2V6.3a1.4 1.4 0 0 1 2.8 0V11V4.6a1.4 1.4 0 0 1 2.8 0V11V5.4a1.4 1.4 0 0 1 2.8 0V12V8.3a1.4 1.4 0 0 1 2.8 0v6.2c0 4-2.7 6.9-6.4 6.9-2.6 0-4.3-1.3-5.6-3.3l-2.4-3.8a1.4 1.4 0 0 1 2.3-1.6Z');
+        g.lineWidth = 1.5; g.stroke(q); g.fillStyle = '#ffc94d'; g.fill(q);
+        g.strokeStyle = '#ffb02e'; g.lineWidth = 1.2; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(3.2, 6.2); g.quadraticCurveTo(3.8, 3.8, 5.6, 3); g.moveTo(20.6, 3.4); g.quadraticCurveTo(22, 4.6, 22.4, 6.7); g.stroke();
+      }
+    });
+  }
+  var ICONS = { h: iconTex('h'), w: iconTex('w') };
+
+  /* 떠오르는 그림: from(→ to)로 날아가거나 머리 위로 떠올랐다 사라짐 */
+  function pop(kind, from, to, delay) {
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ICONS[kind], transparent: true, depthWrite: false, depthTest: false }));
+    s.renderOrder = 8; s.visible = false;
+    scene.add(s);
+    pops.push({ s: s, from: from, to: to, t: -(delay || 0), len: to ? 1.3 : 1.7 });
+  }
+  function headOf(who) {                                    // who: 'me' 또는 친구
+    return who === 'me' ? { x: px, z: pz } : { x: who.x, z: who.z };
+  }
+  function popsTick(dt) {
+    for (var i = pops.length - 1; i >= 0; i--) {
+      var p = pops[i];
+      p.t += dt;
+      if (p.t < 0) continue;
+      var k = Math.min(1, p.t / p.len), a = headOf(p.from), y, x, z, size;
+      if (p.to) {                                             // 보낸 친구 → 받는 친구로 둥글게 날아가기
+        var b = headOf(p.to), e = k < 0.75 ? k / 0.75 : 1;
+        x = a.x + (b.x - a.x) * e; z = a.z + (b.z - a.z) * e;
+        y = 1.55 + Math.sin(Math.PI * e) * 0.6 + (k > 0.75 ? (k - 0.75) * 1.2 : 0);
+        size = 0.34 + (k > 0.75 ? (k - 0.75) * 1.2 : 0);
+      } else {                                                // 머리 위로 떠오르기
+        x = a.x; z = a.z; y = 1.75 + k * 0.55; size = 0.3 + Math.min(1, k * 5) * 0.16;
+      }
+      p.s.visible = true;
+      p.s.position.set(x, y, z);
+      p.s.scale.set(size, size, 1);
+      p.s.material.opacity = k > 0.7 ? (1 - k) / 0.3 : 1;
+      if (k >= 1) { scene.remove(p.s); p.s.material.dispose(); pops.splice(i, 1); }
+    }
+  }
+
+  /* 이모티콘 보여 주기: from(보낸 사람)과 받는 사람 ID */
+  function showEmote(from, kind, toId) {
+    var to = toId === myUid ? 'me' : friends[toId] || null;
+    if (from !== 'me' && !from.char) return;                  // 화면에 그리지 않는 먼 친구
+    if (kind === 'w') {
+      if (from === 'me') me.wave(1.6); else from.char.wave(1.6);
+      pop('w', from, null);
+    } else {
+      for (var i = 0; i < 3; i++) pop('h', from, to && to !== 'me' && !to.char ? null : to, i * 0.18);
+    }
+    if (to === 'me' && from !== 'me') toast(from.nick + particle(from.nick) + ' ' + (kind === 'h' ? '하트를 보냈어요 💗' : '손을 흔들어요 👋'), 2600);
+  }
+
+  /* 단추: 3m 안에 친구가 있으면 'OO에게'와 함께 나옴 */
+  function emoTarget(f) {
+    emoFriend = f;
+    var on = !!f && started;
+    if (on !== emoShown) { emoShown = on; $('emo').style.display = on ? 'flex' : 'none'; }
+    if (on) $('emoTo').textContent = f.nick + '에게';
+    emoCount();
+  }
+  function emoCount() {                                     // 기다리는 동안 남은 초를 단추에 표시
+    var left = Math.ceil((emoReady - Date.now()) / 1000);
+    ['emoHeart', 'emoWave'].forEach(function (id) {
+      var b = $(id), c = b.querySelector('.cnt');
+      b.disabled = left > 0;
+      if (left > 0) { if (!c) { c = document.createElement('span'); c.className = 'cnt'; b.appendChild(c); } c.textContent = left; }
+      else if (c) c.remove();
+    });
+  }
+  setInterval(function () { if (emoShown) emoCount(); }, 250);
+  function sendEmote(kind) {
+    var f = emoFriend;
+    if (!started || !f || Date.now() < emoReady) return;
+    emoReady = Date.now() + EMOTE_WAIT * 1000;
+    lastActive = Date.now();
+    var uid = Object.keys(friends).filter(function (k) { return friends[k] === f; })[0];
+    if (!uid) return;
+    showEmote('me', kind, uid);
+    toast(f.nick + '에게 ' + (kind === 'h' ? '하트를 보냈어요' : '손을 흔들었어요'), 1500);
+    emoCount();
+    if (posRef) R.update(posRef, { e: kind, et: uid, es: R.serverTimestamp(), t: R.serverTimestamp() }).catch(function (e) { console.warn('이모티콘을 보내지 못했어요', e); });
+    else if (sampleMode) {                                    // 샘플: 연습 친구가 같은 것으로 답장
+      var b = botList.filter(function (x) { return x.uid === uid; })[0];
+      if (b) setTimeout(function () {
+        if (!friends[uid]) return;
+        friendData(b.uid, { x: r2(b.x), z: r2(b.z), h: r2(b.h), n: b.nick, l: b.look, t: Date.now(), e: kind, et: myUid, es: Date.now() });
+      }, 1300);
+    }
+  }
+  onTap($('emoHeart'), function () { sendEmote('h'); });
+  onTap($('emoWave'), function () { sendEmote('w'); });
 
   /* =====================================================================
      화면 크기 맞추기 (가로·세로 모두)
@@ -2768,7 +2926,7 @@
     ended = true; started = false; keys = {}; jx = jy = 0;
     closeMenu(); closeBye(); paused = false;
     if (viewing) closeViewer();
-    ['joy', 'topBtns', 'near', 'tip'].forEach(function (x) { $(x).style.display = 'none'; });
+    ['joy', 'topBtns', 'near', 'tip', 'emo'].forEach(function (x) { $(x).style.display = 'none'; });
     $('toast').style.opacity = '0';
     var who = auth && auth.currentUser, gone = stopFriends();     // 친구 화면에서 내 캐릭터 지우기 (로그아웃보다 먼저)
     if (who && who.isAnonymous) {                                // 학생: 자리를 비우고, 입장 기록(번호 확인)을 지우고 나가기
