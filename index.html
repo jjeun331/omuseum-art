@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 우리 학년 작품 전시관 v0.4.2 학생용 (좋아요·전구 저장: 학생마다 전시별 기록 1개, 다시 들어와도 내가 누른 만큼 보임. 입장 인원 제한: 전시관별 45명·전체 70명, 오래 움직이지 않으면 자동으로 나가기. 12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 좋아요 저장 v0.4.2) -->
+<!-- 우리 학년 작품 전시관 v0.5.0 학생용 (친구 캐릭터 보이기: 같은 방에 있는 친구만 주고받고 가까운 20명까지 별명과 함께 보임, 움직일 때만 1초에 2번 위치 보내기, 선생님도 고른 모양으로 보임. 좋아요·전구 저장: 학생마다 전시별 기록 1개, 다시 들어와도 내가 누른 만큼 보임. 입장 인원 제한: 전시관별 45명·전체 70명, 오래 움직이지 않으면 자동으로 나가기. 12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 좋아요 저장 v0.4.2) -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -28,6 +28,7 @@
   }
   #hudTitle { font-size: 15px; font-weight: bold; }
   #hudRoom { font-size: 13px; opacity: .9; margin-top: 2px; }
+  #hudFriends { font-size: 13px; opacity: .9; }
 
   /* 조이스틱 */
   #joy {
@@ -340,7 +341,7 @@
 
 <div id="stage"></div>
 
-<div id="hud"><div id="hudTitle"></div><div id="hudRoom"></div></div>
+<div id="hud"><div id="hudTitle"></div><div id="hudRoom"></div><div id="hudFriends"></div></div>
 <div id="joy"><div id="knob"></div></div>
 <div id="tip">왼쪽 동그라미: 걷기<br>화면을 밀기: 둘러보기</div>
 <div id="topBtns">
@@ -501,6 +502,9 @@
   var TOTAL_LIMIT = 70;      // 세 반 전시관을 모두 합쳐 동시에 들어올 수 있는 학생 수 (무료 요금제 동시 접속 한도 100 안에서)
   var IDLE_MINUTES = 15;     // 이 시간(분) 동안 화면을 만지지 않으면 자동으로 나가서 자리를 비워 줘요 (1분 전에 미리 알려 줌)
   var AUTO_EXIT_MINUTES = 120;   // 전시관에 들어온 뒤 이 시간(분)이 지나면 자동으로 나가요 (10분 전에 미리 알려 줌)
+  var FRIENDS_ON_SCREEN = 20;   // 같은 방에서 화면에 보여 줄 친구 수 (가까운 친구부터)
+  var POS_SEND_MS = 500;     // 움직일 때 내 위치를 보내는 간격 (500 = 1초에 2번). 가만히 있으면 보내지 않아요
+  var SAMPLE_FRIENDS = 5;    // 샘플 전시 로비에서 걸어 다니는 연습 친구 수 (Firebase 없이 친구 모습 시험용)
   var PHOTOZONE_TEXT = '전시를 모두 보았어요!\n친구들과 함께 기념사진을 남겨 보세요.';
   var BAD_WORDS = [           // 별명에 쓸 수 없는 말 (띄어쓰기를 빼고 비교합니다. 더 넣고 싶으면 '낱말', 처럼 이어 쓰세요)
     '시발', '씨발', '씨빨', '씨바', '시바', '병신', '븅신', '개새', '새끼', '존나', '졸라', '좆', '지랄', '미친', '닥쳐', '꺼져',
@@ -782,7 +786,7 @@
   }
 
   /* =====================================================================
-     캐릭터와 옷차림 (친구들 캐릭터는 v0.5에서 이어집니다)
+     캐릭터와 옷차림 (내 캐릭터와 친구 캐릭터가 같은 모양 만들기를 씀)
      ===================================================================== */
   var HAIR_STYLES = [['boy', '남자 머리'], ['bob', '단발머리'], ['long', '긴머리'], ['bear', '흰 곰돌이']];
   var HAIR_COLORS = [['black', '검정색', 0x2b2522], ['brown', '연한 갈색', 0x9b6b45]];
@@ -804,7 +808,45 @@
     };
   }
 
-  function makeCharacter(look) {
+  function lookCode(l) {                         // 옷차림을 짧은 글자로 (친구에게 보낼 때)
+    var L = normLook(l);
+    return [L.hair, L.hairColor, L.top, L.bottom, L.item].join('.');
+  }
+  function lookFrom(s) {
+    var p = String(s || '').split('.');
+    return normLook({ hair: p[0], hairColor: p[1], top: Number(p[2]), bottom: p[3], item: p[4] });
+  }
+
+  /* 같은 재질끼리 하나로 합치기 (친구 캐릭터를 여러 명 그려도 아이패드가 가볍게 그림). skip: 움직이는 팔다리와 그림자 */
+  function mergeParts(g, skip) {
+    g.updateMatrixWorld(true);
+    var bins = [], drop = [];
+    g.traverse(function (o) {
+      if (!o.isMesh) return;
+      for (var q = o; q && q !== g; q = q.parent) if (skip.indexOf(q) >= 0) return;
+      var geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      geo.applyMatrix4(o.matrixWorld);
+      var bin = null;
+      bins.forEach(function (b) { if (b.mat === o.material) bin = b; });
+      if (!bin) { bin = { mat: o.material, geos: [] }; bins.push(bin); }
+      bin.geos.push(geo); drop.push(o);
+    });
+    drop.forEach(function (o) { o.parent.remove(o); o.geometry.dispose(); });
+    bins.forEach(function (b) {
+      var out = new THREE.BufferGeometry();
+      [['position', 3], ['normal', 3], ['uv', 2]].forEach(function (a) {
+        var n = 0, k = 0;
+        b.geos.forEach(function (x) { n += x.attributes[a[0]].array.length; });
+        var arr = new Float32Array(n);
+        b.geos.forEach(function (x) { arr.set(x.attributes[a[0]].array, k); k += x.attributes[a[0]].array.length; });
+        out.setAttribute(a[0], new THREE.BufferAttribute(arr, a[1]));
+      });
+      b.geos.forEach(function (x) { x.dispose(); });
+      g.add(new THREE.Mesh(out, b.mat));
+    });
+  }
+
+  function makeCharacter(look, light) {          // light: 친구 캐릭터 (가볍게 합쳐서 그림)
     var L = normLook(look), g = new THREE.Group();
     function mat(c, both) { var m = new THREE.MeshLambertMaterial({ color: c }); if (both) m.side = THREE.DoubleSide; return m; }
     var skirt = L.bottom.indexOf('skirt') === 0, bi = Number(L.bottom.slice(-1)), bear = L.hair === 'bear';
@@ -928,6 +970,7 @@
     }) }));
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012; shadow.renderOrder = 3;
     g.add(shadow);
+    if (light) mergeParts(g, [armL, armR, legL, legR, shadow]);
 
     var phase = 0, swing = 0;
     return {
@@ -1108,7 +1151,7 @@
   /* =====================================================================
      전시관 만들기 (작품 목록이 준비되면 실행)
      ===================================================================== */
-  function openHall(artworks, look) {
+  function openHall(artworks, look, nick) {
 
   var ROOM_COUNT = Math.max(1, Math.ceil(artworks.length / WORKS_PER_ROOM));
   var PHOTO_INDEX = ROOM_COUNT;          // 마지막 공간(포토존)의 번호
@@ -2085,6 +2128,7 @@
     if (cur === currentRoom) return;
     currentRoom = cur;
     for (var i = 0; i <= PHOTO_INDEX; i++) roomGroups[i].visible = Math.abs(i - cur) <= 1;
+    posSwitch(cur);                                           // 친구 위치도 새 방 것만 받기
     lobbyGroup.visible = cur <= 0;
     hudRoom.textContent = cur === -1 ? '로비' : cur === PHOTO_INDEX ? '포토존' : (cur + 1) + '전시실 (전체 ' + ROOM_COUNT + '개)';
     dropPictures(); loadPictures();
@@ -2409,6 +2453,224 @@
     camera.rotation.x = pitch;
     updateRooms();
     updateNear();
+    posTick();
+    friendsTick(dt);
+  }
+
+  /* =====================================================================
+     친구 캐릭터 (v0.5.0)
+     - 내 위치: Realtime Database의 pos/전시코드/방번호/내ID 에 씀 (방번호 0: 로비, 1부터: 전시실, 마지막: 포토존)
+     - 넣는 것: 자리(x, z), 바라보는 쪽(h), 별명(n), 옷차림(l), 시각(t). 입장 번호는 넣지 않음
+     - 같은 방에 있는 친구만 받고, 가까운 친구 FRIENDS_ON_SCREEN명만 그림
+     - 움직일 때만 POS_SEND_MS마다 보내고, 가만히 있으면 1분에 한 번 '아직 있어요'만 보냄
+     - 창을 닫거나 인터넷이 끊기면 서버가 내 캐릭터를 저절로 지움. 3분 넘게 소식이 없는 친구는 그리지 않음
+     ===================================================================== */
+  var FRIEND_STALE = 3 * 60000;
+  var friends = {}, myUid = null, myNick = String(nick || '').slice(0, 8) || '친구', myLook = lookCode(look);
+  var sampleMode = !(typeof auth !== 'undefined' && auth && /^\d{6}$/.test(code));
+  var posOn = false, posRoom = null, posRef = null, posOff = [], connOff = null;
+  var posSentAt = 0, sentX = 1e9, sentZ = 1e9, sentH = 0, pickAt = 0, shownCount = -1;
+  function noop() {}
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function wrapAngle(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+  function safeNick(n) {                                    // 이상한 별명이 들어와도 '친구'로 보이게
+    var s = typeof n === 'string' ? n.normalize('NFC').trim().slice(0, 8) : '';
+    return s && !checkNick(s) ? s : '친구';
+  }
+
+  function startFriends() {
+    if (sampleMode) { posOn = true; posRoom = null; posSwitch(currentRoom); return; }
+    if (!auth.currentUser) return;
+    presenceReady().then(function (ok) {                    // Realtime Database에 연결하지 못하면 혼자 관람 (수업은 이어짐)
+      if (!ok || ended || !auth.currentUser) return;
+      myUid = auth.currentUser.uid; posOn = true; posRoom = null;
+      connOff = R.onValue(R.ref(rtdb, '.info/connected'), function (s) { if (s.val() === true && posRef) writeFull(); });   // 끊겼다 다시 연결되면 다시 보내기
+      posSwitch(currentRoom);
+    }).catch(function (e) { console.warn('친구 캐릭터를 연결하지 못했어요', e); });
+  }
+
+  function posSwitch(cur) {                                 // 방이 바뀌면 옛 방의 내 캐릭터를 지우고 새 방으로
+    if (!posOn || ended || cur === null) return;
+    var key = String(cur + 1);
+    if (key === posRoom) return;
+    posRoom = key;
+    posOff.forEach(function (f) { f(); }); posOff = [];
+    Object.keys(friends).forEach(dropFriend);
+    if (sampleMode) { bots(cur === -1); return; }
+    var old = posRef;
+    if (old) { R.onDisconnect(old).cancel().catch(noop); R.remove(old).catch(noop); }
+    posRef = R.ref(rtdb, 'pos/' + code + '/' + key + '/' + myUid);
+    writeFull();
+    var room = R.ref(rtdb, 'pos/' + code + '/' + key);
+    function got(s) { friendData(s.key, s.val()); }
+    posOff.push(R.onChildAdded(room, got), R.onChildChanged(room, got), R.onChildRemoved(room, function (s) { dropFriend(s.key); }));
+  }
+
+  function writeFull() {                                    // 내 캐릭터 전체(별명·옷차림 포함) 보내기
+    var r = posRef, h = wrapAngle(heading);
+    if (!r) return;
+    R.onDisconnect(r).remove().catch(noop);
+    R.set(r, { x: r2(px), z: r2(pz), h: r2(h), n: myNick, l: myLook, t: R.serverTimestamp() }).catch(function (e) { console.warn('내 위치를 보내지 못했어요', e); });
+    sentX = px; sentZ = pz; sentH = h; posSentAt = Date.now();
+  }
+
+  function posTick() {                                      // 움직였을 때만 보내기 (보내는 양 아끼기)
+    if (!posRef) return;
+    var now = Date.now(), h = wrapAngle(heading);
+    var moved = Math.hypot(px - sentX, pz - sentZ) > 0.05 || Math.abs(wrapAngle(h - sentH)) > 0.2;
+    if (now - posSentAt < (moved ? POS_SEND_MS : 60000)) return;
+    var d = { t: R.serverTimestamp() };
+    if (moved) { d.x = r2(px); d.z = r2(pz); d.h = r2(h); sentX = px; sentZ = pz; sentH = h; }
+    posSentAt = now;
+    R.update(posRef, d).catch(noop);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') posSentAt = 0; });   // 화면을 다시 켜면 바로 '아직 있어요'
+  setInterval(function () { if (posRef && !ended && Date.now() - posSentAt > 60000) posTick(); }, 15000);   // 작품을 크게 보는 동안에도 '아직 있어요'
+
+  function stopFriends() {                                  // 나갈 때: 친구 화면에서 내 캐릭터 지우기
+    posOn = false;
+    posOff.forEach(function (f) { f(); }); posOff = [];
+    if (connOff) { connOff(); connOff = null; }
+    Object.keys(friends).forEach(dropFriend);
+    bots(false);
+    var r = posRef; posRef = null; posRoom = null;
+    if (!r) return Promise.resolve();
+    R.onDisconnect(r).cancel().catch(noop);
+    return R.remove(r).catch(noop);
+  }
+
+  /* 친구 소식 받기 */
+  function friendData(uid, v) {
+    if (uid === myUid || !v || typeof v.x !== 'number' || typeof v.z !== 'number') return;
+    var f = friends[uid];
+    if (!f) { f = friends[uid] = { x: v.x, z: v.z, h: Number(v.h) || 0, char: null, want: false, offAt: 0 }; pickAt = 0; }
+    f.tx = v.x; f.tz = v.z;
+    if (typeof v.h === 'number') f.th = v.h; else if (f.th === undefined) f.th = f.h;
+    f.t = typeof v.t === 'number' ? v.t : 0;
+    var lk = typeof v.l === 'string' ? v.l : '', nk = safeNick(v.n);
+    if (f.char && (lk !== f.lk || nk !== f.nick)) unbuild(f);  // 옷차림이나 별명이 바뀌면 다시 만들기
+    f.lk = lk; f.nick = nk;
+  }
+  function dropFriend(uid) {
+    var f = friends[uid];
+    if (!f) return;
+    if (f.char) unbuild(f);
+    delete friends[uid];
+  }
+
+  /* 머리 위 별명 (멀면 작게, 가까우면 크게 보임. 벽 뒤에서는 가려짐) */
+  function nameTag(text) {
+    var c = document.createElement('canvas'), g = c.getContext('2d');
+    g.font = 'bold 40px ' + FONT;
+    var w = Math.ceil(g.measureText(text).width) + 48, h = 64, r = 30;
+    c.width = w; c.height = h; g = c.getContext('2d');
+    g.fillStyle = 'rgba(45,40,38,.62)';
+    g.beginPath(); g.moveTo(r, 2); g.lineTo(w - r, 2); g.arc(w - r, h / 2, r, -Math.PI / 2, Math.PI / 2); g.lineTo(r, h - 2); g.arc(r, h / 2, r, Math.PI / 2, Math.PI * 1.5); g.fill();
+    g.fillStyle = '#ffffff'; g.font = 'bold 40px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, w / 2, h / 2 + 2);
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTexture(c, false), transparent: true, depthWrite: false }));
+    s.scale.set(0.26 * w / h, 0.26, 1);
+    s.renderOrder = 6;
+    return s;
+  }
+  function build(f) {
+    f.char = makeCharacter(lookFrom(f.lk), true);
+    var tag = nameTag(f.nick);
+    tag.position.y = 1.78;
+    f.char.group.add(tag);
+    f.char.group.position.set(f.x, 0, f.z);
+    f.char.group.rotation.y = f.h;
+    scene.add(f.char.group);
+  }
+  function unbuild(f) {
+    scene.remove(f.char.group);
+    f.char.dispose();
+    f.char = null;
+  }
+
+  /* 가까운 친구 고르기 (0.5초마다) */
+  function pickFriends() {
+    var now = Date.now() + serverOffset, list = [];
+    Object.keys(friends).forEach(function (uid) {
+      var f = friends[uid];
+      f.want = false;
+      if (f.t && now - f.t > FRIEND_STALE) return;          // 오래 소식이 없는 친구 (창을 닫지 않고 떠남)
+      f.d = (f.x - px) * (f.x - px) + (f.z - pz) * (f.z - pz);
+      list.push(f);
+    });
+    list.sort(function (a, b) { return a.d - b.d; });
+    list.slice(0, FRIENDS_ON_SCREEN).forEach(function (f) { f.want = true; });
+    Object.keys(friends).forEach(function (uid) {
+      var f = friends[uid];
+      if (f.want || !f.char) { f.offAt = 0; return; }
+      f.char.group.visible = false;
+      if (!f.offAt) f.offAt = now;
+      else if (now - f.offAt > 20000) unbuild(f);           // 오래 안 보이면 메모리 비우기
+    });
+    if (list.length !== shownCount) {
+      shownCount = list.length;
+      $('hudFriends').textContent = list.length ? '함께 보는 친구 ' + list.length + '명' : '';
+    }
+  }
+
+  /* 친구 움직이기: 받은 자리까지 걷는 속도로 부드럽게 따라감 */
+  function friendsTick(dt) {
+    if (sampleMode) botTick(dt);
+    var now = Date.now();
+    if (now - pickAt > 500) { pickAt = now; pickFriends(); }
+    var made = false;
+    Object.keys(friends).forEach(function (uid) {
+      var f = friends[uid];
+      if (!f.want) return;
+      if (!f.char) { if (made) return; build(f); made = true; }   // 한 번에 한 명씩 만들어 화면이 멈칫하지 않게
+      var dx = f.tx - f.x, dz = f.tz - f.z, d = Math.hypot(dx, dz), go = 0;
+      if (d > 8) { f.x = f.tx; f.z = f.tz; }                 // 목록으로 순간 이동한 친구
+      else if (d > 0.002) { go = Math.min(d, Math.max(3.4, d * 2.2) * dt); f.x += dx / d * go; f.z += dz / d * go; }
+      f.h += wrapAngle(f.th - f.h) * Math.min(1, dt * 8);
+      var grp = f.char.group;
+      grp.visible = true;
+      grp.position.set(f.x, 0, f.z);
+      grp.rotation.y = f.h;
+      f.char.step(dt, dt > 0 ? Math.min(1, go / dt / 3.2) : 0);
+    });
+  }
+
+  /* 샘플 전시: 로비에서 걸어 다니는 연습 친구 (서버 없이 친구 모습 시험용) */
+  var botList = [], botSent = 0;
+  function bots(on) {
+    botList = [];
+    if (!on) return;
+    var rnd = mulberry32(2026);
+    for (var i = 0; i < SAMPLE_FRIENDS; i++) {
+      var L = {
+        hair: HAIR_STYLES[i % HAIR_STYLES.length][0], hairColor: HAIR_COLORS[i % 2][0], top: (i + 1) % TOP_COLORS.length,
+        bottom: (i % 2 ? 'skirt' : 'pants') + (i % 3), item: ITEMS[(i + 1) % ITEMS.length][0]
+      };
+      botList.push({ uid: 'bot' + i, nick: '연습 친구' + (i + 1), look: lookCode(L), x: -4 + i * 2.4, z: 9 + rnd() * 3, h: 0, wait: rnd() * 3, goal: null, rnd: rnd });
+    }
+    botSent = 0;
+  }
+  function botTick(dt) {
+    if (!botList.length) return;
+    botList.forEach(function (b) {
+      if (b.wait > 0) { b.wait -= dt; return; }
+      if (!b.goal) {                                          // 갈 곳 고르기 (벽이나 소파가 아닌 곳)
+        for (var k = 0; k < 10 && !b.goal; k++) {
+          var gx = -6 + b.rnd() * 14, gz = 8 + b.rnd() * 12;
+          if (!blocked(gx, gz)) b.goal = { x: gx, z: gz };
+        }
+        if (!b.goal) return;
+      }
+      var dx = b.goal.x - b.x, dz = b.goal.z - b.z, d = Math.hypot(dx, dz), s = 1.8 * dt;
+      if (d < 0.2) { b.goal = null; b.wait = 1 + b.rnd() * 4; return; }
+      var nx = b.x + dx / d * s, nz = b.z + dz / d * s;
+      if (blocked(nx, nz)) { b.goal = null; b.wait = 0.5; return; }
+      b.x = nx; b.z = nz; b.h = Math.atan2(dx, dz);
+    });
+    var now = Date.now();
+    if (now - botSent < POS_SEND_MS) return;                  // 진짜 친구처럼 1초에 2번만 소식 보내기
+    botSent = now;
+    botList.forEach(function (b) { friendData(b.uid, { x: r2(b.x), z: r2(b.z), h: r2(b.h), n: b.nick, l: b.look, t: now }); });
   }
 
   /* =====================================================================
@@ -2504,10 +2766,10 @@
     if (viewing) closeViewer();
     ['joy', 'topBtns', 'near', 'tip'].forEach(function (x) { $(x).style.display = 'none'; });
     $('toast').style.opacity = '0';
-    var who = auth && auth.currentUser;
+    var who = auth && auth.currentUser, gone = stopFriends();     // 친구 화면에서 내 캐릭터 지우기 (로그아웃보다 먼저)
     if (who && who.isAnonymous) {                                // 학생: 자리를 비우고, 입장 기록(번호 확인)을 지우고 나가기
-      flushVotes().catch(function () {}).then(leaveHall).then(function () { return F.deleteDoc(F.doc(db, 'sessions', who.uid)); }).catch(function () {}).then(function () { return A.signOut(auth); }).catch(function () {});
-    } else if (who && everyone) A.signOut(auth);                 // 선생님: 로그아웃 단추를 눌렀을 때만 구글 로그아웃
+      flushVotes().catch(function () {}).then(function () { return gone; }).then(leaveHall).then(function () { return F.deleteDoc(F.doc(db, 'sessions', who.uid)); }).catch(function () {}).then(function () { return A.signOut(auth); }).catch(function () {});
+    } else if (who && everyone) gone.then(function () { return A.signOut(auth); });   // 선생님: 로그아웃 단추를 눌렀을 때만 구글 로그아웃
     $('start').style.display = 'flex';
     gate(text, { btn: '다시 들어가기', go: function () { location.reload(); } });
   }
@@ -2517,6 +2779,7 @@
     joy.style.display = 'block';
     $('topBtns').style.display = 'flex';
     started = true;
+    startFriends();
     $('tip').style.opacity = '1';
     setTimeout(function () { $('tip').style.opacity = '0'; }, 7000);
   }
@@ -2554,7 +2817,7 @@
         (who.student ? roomCheck() : Promise.resolve('')).then(function (full) {   // 학생: 들어가기 바로 전에 한 번 더 자리 확인
           if (full) return who.full(full);
           return (who.student ? joinHall() : Promise.resolve()).then(function () {
-            try { openHall(works, look); }
+            try { openHall(works, look, nick); }
             catch (e) { console.error(e); showError('3D 화면을 열 수 없어요. 새로고침 하거나 다른 기기로 열어 주세요.'); }
           });
         });
@@ -2638,7 +2901,7 @@
   function teacherEnter() {
     busy('작품 불러오는 중...');
     loadExhibition(code).then(function (works) {
-      visit(works, { nick: '선생님', look: null, locked: false, code: code, note: '선생님 미리 보기예요. 고른 모양과 별명은 저장되지 않아요.' });
+      visit(works, { nick: '선생님', look: null, locked: false, code: code, note: '선생님 미리 보기예요. 고른 모양과 별명은 저장되지 않지만, 들어가 있는 동안 학생들 화면에 이 모습으로 보여요.' });
     }, function (e) {
       if (e.code === 'no-exhibition') askCode('이 코드의 전시관이 없어요. 코드를 다시 확인해 주세요.');
       else if (/permission-denied/.test(e.code)) A.signOut(auth).then(function () { askNum('등록된 선생님 계정이 아니에요.'); });
