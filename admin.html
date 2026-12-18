@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 우리 학년 작품 전시관 v0.4.0 교사용 (로그인, 전시 만들기, 작품 올리기, 입장 번호와 학생 별명 보기·지우기, QR) -->
+<!-- 우리 학년 작품 전시관 v0.4.2 교사용 (로그인, 전시 만들기, 작품 올리기, 입장 번호와 학생 별명 보기·지우기, QR, 좋아요·전구 기록과 CSV) -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -73,6 +73,18 @@
   .num button { min-height: 38px; padding: 4px 10px; font-size: 14px; white-space: nowrap; }
   #poster { width: min(340px, 100%); border: 1px solid #dcd6cc; border-radius: 10px; display: block; margin: 16px 0; }
   #addr { font-family: ui-monospace, Consolas, monospace; background: #f5f2ec; padding: 10px 12px; border-radius: 8px; word-break: break-all; }
+  /* 좋아요 기록 */
+  .sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 14px; }
+  .sum div { background: #f8f5f0; border-radius: 12px; padding: 12px 14px; }
+  .sum b { display: block; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .sum span { font-size: 14px; color: #6b645f; }
+  .tbl { overflow-x: auto; margin: 12px 0; max-height: 520px; overflow-y: auto; border: 1px solid #e6dfd3; border-radius: 10px; }
+  .tbl table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .tbl th, .tbl td { padding: 8px 10px; border-bottom: 1px solid #eee8de; text-align: left; white-space: nowrap; }
+  .tbl th { position: sticky; top: 0; background: #f5f2ec; font-size: 14px; }
+  .tbl td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .tbl td.t { white-space: normal; min-width: 120px; }
+  .tbl tr.zero td { color: #9a928b; }
   @media (max-width: 520px) { .panel { padding: 18px 16px; } #works { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -109,6 +121,7 @@
       <button role="tab" data-tab="tWorks">작품 <span id="cnt"></span></button>
       <button role="tab" data-tab="tInfo">전시 정보</button>
       <button role="tab" data-tab="tRoster">입장 번호</button>
+      <button role="tab" data-tab="tLikes">좋아요</button>
       <button role="tab" data-tab="tQr">QR·코드</button>
     </nav>
   </header>
@@ -176,6 +189,33 @@
         <div class="row" style="margin-top:16px"><button class="danger" id="rClear">우리 반 번호 모두 지우기</button></div>
       </div>
       <div class="warn">명단 파일은 GitHub에 절대 올리지 마세요.</div>
+    </section>
+
+    <section id="tLikes" hidden>
+      <div class="panel">
+        <h2>좋아요 기록</h2>
+        <p class="hint">학생 화면에는 자기가 누른 하트와 전구만 보이고, 합계는 이 화면에서만 볼 수 있어요. 하트는 작품 하나에 학생 1명당 최대 3개, 전구는 1개예요.</p>
+        <div class="row"><button class="main" id="lLoad">기록 불러오기</button><span class="hint" id="lWhen"></span></div>
+        <div class="warn" id="lErr" role="alert" hidden></div>
+        <div class="sum" id="lSum"></div>
+      </div>
+      <div class="panel">
+        <h2>우리 반 전시: 작품별 받은 하트</h2>
+        <p class="hint">세 반 학생 모두가 우리 반 전시 작품에 보낸 하트와 전구예요.</p>
+        <div class="tbl" id="lWorks"></div>
+        <div class="row"><button id="lWorksCsv" disabled>작품별 CSV 내려받기</button></div>
+      </div>
+      <div class="panel">
+        <h2>우리 반 학생: 입장 번호별 보낸 하트</h2>
+        <p class="hint">우리 반 입장 번호로 세 반 전시 모두에서 보낸 하트와 전구예요. CSV의 이름 칸은 선생님이 채워 따로 보관하세요.</p>
+        <div class="tbl" id="lKids"></div>
+        <div class="row"><button id="lKidsCsv" disabled>학생별 CSV 내려받기</button></div>
+      </div>
+      <div class="panel">
+        <h2>시험 기록 지우기</h2>
+        <p class="hint">우리 반 전시에 남은 좋아요·전구 기록을 모두 지워요. 시험이 끝나고 수업 전에 쓰세요. 되돌릴 수 없어요.</p>
+        <button class="danger" id="lClear">우리 반 전시 좋아요 기록 모두 지우기</button>
+      </div>
     </section>
 
     <section id="tQr" hidden>
@@ -358,6 +398,7 @@ function openTab(id) {
     show($(b.dataset.tab), b.dataset.tab === id);
   });
   if (id === 'tQr') drawPoster();
+  if (id === 'tLikes' && !likes) loadLikes();
 }
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => openTab(b.dataset.tab); });
 
@@ -650,12 +691,107 @@ $('delEx').onclick = async () => {
         all.slice(i, i + 8).forEach(w => { p.delete(thumbRef(code, w.id)); p.delete(imageRef(code, w.id)); });
         await p.commit();
       }
+      await clearVotes(code);                                // 좋아요 기록도 지우기
       const b = F.writeBatch(db);                            // 목록과 전시는 마지막에 지우기
       b.delete(listRef(code)); b.delete(exRef(code));
       await b.commit();
     });
     left = true; location.hash = ''; location.reload();
   } catch (e) { alert('지우지 못했어요. ' + explain(e)); }
+};
+
+/* =====================================================================
+   좋아요·전구 기록 (exhibitions/전시코드/votes/입장번호 = { h: {작품ID: 하트 수}, i: {작품ID: true} })
+   ===================================================================== */
+let likes = null;                                 // [{ ex, ids, votes }] 전시마다
+const votesCol = c => F.collection(db, 'exhibitions', c, 'votes');
+const heartsOf = v => Math.max(0, Math.min(3, Math.floor(Number(v) || 0)));   // 이상한 값이 들어 있어도 0~3으로
+async function loadLikes() {
+  $('lLoad').disabled = true; $('lLoad').textContent = '불러오는 중...'; say($('lErr'), '');
+  try {
+    await loadRoster();                           // 별명을 새로 반영
+    const exs = (await F.getDocs(F.collection(db, 'exhibitions'))).docs.map(d => ({ code: d.id, ...d.data() }));
+    exs.sort((a, b) => (b.code === code) - (a.code === code) || String(a.className).localeCompare(String(b.className), 'ko', { numeric: true }));
+    likes = await Promise.all(exs.map(async ex => {
+      const [list, votes] = await Promise.all([F.getDoc(listRef(ex.code)), F.getDocs(votesCol(ex.code))]);
+      return { ex, ids: new Set((list.exists() ? list.data().items : []).map(w => w.id)), votes: votes.docs.map(d => ({ num: d.id, ...d.data() })) };
+    }));
+    drawLikes();
+    $('lWhen').textContent = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ' 기준';
+  } catch (e) { say($('lErr'), '불러오지 못했어요. ' + explain(e)); }
+  $('lLoad').disabled = false; $('lLoad').textContent = '새로 불러오기';
+}
+let worksRows = [], kidsRows = [], kidsHead = [];
+function table(box, head, rows, numFrom) {        // numFrom: 이 칸부터 숫자(오른쪽 정렬)
+  const t = el('table', {}, el('thead', {}, el('tr', {}, ...head.map(h => el('th', { textContent: h })))));
+  const body = el('tbody');
+  rows.forEach(r => {
+    const tr = el('tr', { className: r.zero ? 'zero' : '' }, ...r.cells.map((c, i) => el('td', { textContent: c, className: i >= numFrom ? 'n' : (i === 1 ? 't' : '') })));
+    body.append(tr);
+  });
+  t.append(body);
+  box.replaceChildren(rows.length ? t : el('p', { className: 'hint', textContent: '아직 기록이 없어요.' }));
+}
+function drawLikes() {
+  /* 우리 반 전시: 작품별 */
+  const mine = likes.find(x => x.ex.code === code) || { votes: [] };
+  const rec = new Map(items.map(w => [w.id, { h: 0, who: 0, i: 0 }]));
+  const senders = new Set();
+  mine.votes.forEach(v => {
+    Object.entries(v.h || {}).forEach(([id, n]) => { const r = rec.get(id), k = heartsOf(n); if (r && k) { r.h += k; r.who++; senders.add(v.num); } });
+    Object.entries(v.i || {}).forEach(([id, on]) => { const r = rec.get(id); if (r && on === true) r.i++; });
+  });
+  worksRows = items.map((w, i) => { const r = rec.get(w.id); return { zero: !r.h && !r.i, cells: [i + 1, w.title || '(제목 없음)', w.artist || '', r.h, r.who, r.i] }; });
+  table($('lWorks'), ['번호', '작품 제목', '작가', '받은 하트', '하트를 준 학생', '받은 전구'], worksRows, 3);
+  const gotH = worksRows.reduce((a, r) => a + r.cells[3], 0), gotI = worksRows.reduce((a, r) => a + r.cells[5], 0);
+
+  /* 우리 반 학생: 세 반 전시 모두에서 보낸 것 */
+  const nums = myNums();
+  const kid = new Map(nums.map(n => [n, { h: 0, works: 0, i: 0, per: {} }]));
+  likes.forEach(({ ex, ids, votes }) => votes.forEach(v => {
+    const k = kid.get(v.num); if (!k) return;
+    let hh = 0;
+    Object.entries(v.h || {}).forEach(([id, n]) => { const c = heartsOf(n); if (ids.has(id) && c) { hh += c; k.works++; } });
+    Object.entries(v.i || {}).forEach(([id, on]) => { if (ids.has(id) && on === true) k.i++; });
+    k.h += hh; k.per[ex.code] = (k.per[ex.code] || 0) + hh;
+  }));
+  kidsHead = ['입장 번호', '별명', '보낸 하트', '하트를 남긴 작품 수', '보낸 전구', ...likes.map(x => (x.ex.className || '') + ' 전시 하트')];
+  kidsRows = nums.map(n => { const k = kid.get(n); return { zero: !k.h && !k.i, cells: [n, roster.get(n).nick || '', k.h, k.works, k.i, ...likes.map(x => k.per[x.ex.code] || 0)] }; });
+  table($('lKids'), kidsHead, kidsRows, 2);
+  const sentH = kidsRows.reduce((a, r) => a + r.cells[2], 0), joined = kidsRows.filter(r => r.cells[2] || r.cells[4]).length;
+
+  $('lSum').replaceChildren(...[
+    [gotH + '개', '우리 반 전시가 받은 하트'], [gotI + '개', '우리 반 전시가 받은 전구'], [senders.size + '명', '우리 반 전시에 하트를 보낸 학생'],
+    [sentH + '개', '우리 반 학생이 보낸 하트'], [joined + ' / ' + nums.length + '명', '하트나 전구를 보낸 우리 반 학생']
+  ].map(([b, t]) => el('div', {}, el('b', { textContent: b }), el('span', { textContent: t }))));
+  $('lWorksCsv').disabled = !worksRows.length; $('lKidsCsv').disabled = !kidsRows.length;
+}
+function csvCell(v) {                             // 엑셀에서 식으로 바뀌지 않게, 쉼표·따옴표는 감싸기
+  if (v && v.raw) return v.raw;                   // 입장 번호: 엑셀이 0001을 1로 바꾸지 않게 글자로
+  let s = String(v ?? '');
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function csv(head, rows) { return '\ufeff' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n'; }
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+$('lLoad').onclick = loadLikes;
+$('lWorksCsv').onclick = () => save(new Blob([csv(['번호', '작품 제목', '작가', '받은 하트', '하트를 준 학생', '받은 전구'], worksRows.map(r => r.cells))], { type: 'text/csv' }), '좋아요 작품별 ' + info.className + ' ' + today() + '.csv');
+$('lKidsCsv').onclick = () => save(new Blob([csv([kidsHead[0], '이름', ...kidsHead.slice(1)], kidsRows.map(r => [{ raw: '="' + r.cells[0] + '"' }, '', ...r.cells.slice(1)]))], { type: 'text/csv' }), '좋아요 학생별 ' + info.className + ' ' + today() + '.csv');
+async function clearVotes(c) {                    // 한 전시의 좋아요 기록 모두 지우기
+  const docs = (await F.getDocs(votesCol(c))).docs;
+  for (let i = 0; i < docs.length; i += 400) {
+    const b = F.writeBatch(db);
+    docs.slice(i, i + 400).forEach(d => b.delete(d.ref));
+    await b.commit();
+  }
+  return docs.length;
+}
+$('lClear').onclick = async () => {
+  if (!confirm("'" + info.title + "' 전시의 좋아요·전구 기록을 모두 지울까요?\n학생 화면에서도 누른 하트가 사라져요. 되돌릴 수 없어요.")) return;
+  $('lClear').disabled = true;
+  try { const n = await clearVotes(code); alert('학생 ' + n + '명의 기록을 지웠어요.'); await loadLikes(); }
+  catch (e) { alert('지우지 못했어요. ' + explain(e)); }
+  $('lClear').disabled = false;
 };
 
 /* =====================================================================

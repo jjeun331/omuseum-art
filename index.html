@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 우리 학년 작품 전시관 v0.4.1 학생용 (입장 인원 제한: 전시관별 45명·전체 70명, 오래 움직이지 않으면 자동으로 나가기. 12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 좋아요 저장은 v0.4.2) -->
+<!-- 우리 학년 작품 전시관 v0.4.2 학생용 (좋아요·전구 저장: 학생마다 전시별 기록 1개, 다시 들어와도 내가 누른 만큼 보임. 입장 인원 제한: 전시관별 45명·전체 70명, 오래 움직이지 않으면 자동으로 나가기. 12.16 캐릭터 모양 수정: 곰돌이 머리, 풍성한 단발·웨이브 긴머리와 비스듬한 앞머리, 남색 야구모자(곰돌이는 두 귀 사이), 짧은 상체·긴 다리, 흰 윗옷·검정 바지, 매끈한 허리와 치마. 학생 입장: 4자리 입장 번호 확인, 별명·옷차림 고르기, 초대권 발권, 한 번 받은 그림은 기기에 기억. 좋아요 저장 v0.4.2) -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -658,6 +658,46 @@
       }, 60000);
     }).catch(function (e) { console.warn('자리를 잡지 못했어요', e); });
   }
+  /* =====================================================================
+     좋아요·전구 저장 (exhibitions/전시코드/votes/입장번호 문서 1개에 모아 저장)
+     - h: { 작품ID: 하트 수(1~3) },  i: { 작품ID: true }
+     - 누를 때마다 바로 저장하지 않고 3초 동안 모았다가 한 번에 저장 (쓰기 횟수 아끼기)
+     - 나갈 때, 화면을 끌 때도 남은 것을 저장
+     ===================================================================== */
+  var voteNum = '', voteWorks = [], voteDirty = false, voteTimer = 0, voteSaving = null;
+  function voteRef() { return F.doc(db, 'exhibitions', code, 'votes', voteNum); }
+  function applyVotes(works, d) {                  // 저장된 기록을 작품에 넣기
+    d = d || {};
+    works.forEach(function (w) {
+      var h = d.h && d.h[w.id], i = d.i && d.i[w.id];
+      if (h) w.myLikes = Math.max(0, Math.min(MAX_LIKES, Number(h) || 0));
+      if (i) w.myIdea = true;
+    });
+  }
+  function voteChanged() {
+    if (!voteNum) return;                          // 선생님·샘플은 저장하지 않음
+    voteDirty = true;
+    clearTimeout(voteTimer); voteTimer = setTimeout(flushVotes, 3000);
+  }
+  function flushVotes() {                          // 남은 기록 저장. 실패하면 다음에 다시
+    clearTimeout(voteTimer);
+    if (!voteNum || !voteDirty) return voteSaving || Promise.resolve();
+    var h = {}, i = {};
+    voteWorks.forEach(function (w) {
+      if (!w.id) return;
+      if (w.myLikes) h[w.id] = Math.min(MAX_LIKES, w.myLikes);
+      if (w.myIdea) i[w.id] = true;
+    });
+    voteDirty = false;
+    voteSaving = F.setDoc(voteRef(), { h: h, i: i, at: F.serverTimestamp() }).catch(function (e) {
+      console.warn('좋아요를 저장하지 못했어요. 잠시 뒤에 다시 저장해요.', e);
+      voteDirty = true; voteTimer = setTimeout(flushVotes, 10000);
+    }).then(function () { voteSaving = null; });
+    return voteSaving;
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushVotes(); });
+  window.addEventListener('pagehide', function () { flushVotes(); });
+
   function leaveHall() {                           // 나갈 때 자리 비우기
     clearInterval(beat);
     var r = myRef; myRef = null;
@@ -708,7 +748,7 @@
         });
       };
     }
-    return { title: w.title || '제목 없음', artist: w.artist, desc: w.desc, ratio: w.w / w.h, loadThumb: picture('thumbs'), loadFull: picture('images') };
+    return { id: w.id, title: w.title || '제목 없음', artist: w.artist, desc: w.desc, ratio: w.w / w.h, loadThumb: picture('thumbs'), loadFull: picture('images') };
   }
 
   function loadExhibition(code) {
@@ -2186,7 +2226,7 @@
   var vPic = $('vPic'), vFrame = $('vFrame');
   var full = null, zoom = 1, panX = 0, panY = 0, baseW = 0, baseH = 0, fingers = {}, openNo = 0, redraw = false;
 
-  /* 하트 좋아요: 지금은 새로고침하면 지워짐 (v0.4에서 학생별로 서버에 저장) */
+  /* 하트 좋아요: 학생은 서버에 저장 (선생님 미리 보기와 샘플은 저장하지 않음) */
   var likeArt = null;
   function heart(cls) {
     var b = document.createElement('span');
@@ -2221,7 +2261,7 @@
   onTap($('vIdea'), function () {
     if (!viewing || likeArt.myIdea) return;
     likeArt.myIdea = true;
-    showIdea(true);
+    showIdea(true); voteChanged();
     var f = bulb('fly');
     $('vIdea').appendChild(f);
     setTimeout(function () { f.remove(); }, 900);
@@ -2230,7 +2270,7 @@
   onTap($('vLike'), function () {
     if (!viewing || (likeArt.myLikes || 0) >= MAX_LIKES) return;
     likeArt.myLikes = (likeArt.myLikes || 0) + 1;
-    showLikes(true);
+    showLikes(true); voteChanged();
     var f = heart('fly');
     $('vLike').appendChild(f);
     setTimeout(function () { f.remove(); }, 900);
@@ -2466,7 +2506,7 @@
     $('toast').style.opacity = '0';
     var who = auth && auth.currentUser;
     if (who && who.isAnonymous) {                                // 학생: 자리를 비우고, 입장 기록(번호 확인)을 지우고 나가기
-      leaveHall().then(function () { return F.deleteDoc(F.doc(db, 'sessions', who.uid)); }).catch(function () {}).then(function () { return A.signOut(auth); }).catch(function () {});
+      flushVotes().catch(function () {}).then(leaveHall).then(function () { return F.deleteDoc(F.doc(db, 'sessions', who.uid)); }).catch(function () {}).then(function () { return A.signOut(auth); }).catch(function () {});
     } else if (who && everyone) A.signOut(auth);                 // 선생님: 로그아웃 단추를 눌렀을 때만 구글 로그아웃
     $('start').style.display = 'flex';
     gate(text, { btn: '다시 들어가기', go: function () { location.reload(); } });
@@ -2552,12 +2592,13 @@
       return F.setDoc(F.doc(db, 'sessions', auth.currentUser.uid), { num: n, at: F.serverTimestamp() });
     }).then(function () {
       step = 'load';
-      return Promise.all([F.getDoc(F.doc(db, 'roster', n)), loadExhibition(code)]);
+      return Promise.all([F.getDoc(F.doc(db, 'roster', n)), loadExhibition(code), F.getDoc(F.doc(db, 'exhibitions', code, 'votes', n))]);
     }).then(function (r) {
       step = 'room';
       return roomCheck().then(function (full) { return full ? Promise.reject({ code: 'full', msg: full }) : r; });
     }).then(function (r) {
       var d = r[0].data() || {}, had = typeof d.nick === 'string' && d.nick.length >= 2;
+      voteNum = n; voteWorks = r[1]; applyVotes(r[1], r[2].data());   // 지난번에 누른 하트·전구 그대로
       visit(r[1], {
         nick: had ? d.nick : '', look: d.look, locked: had, code: code, student: true,
         full: function (msg) { showFull(n, msg); },
