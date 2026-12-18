@@ -6,7 +6,7 @@ const firebaseConfig = {
   apiKey: "AIzaSyCmi4TxjzDaPgQYG5cHLoq3h2s1fbGwQlY",
   authDomain: "omuseum.firebaseapp.com",
   projectId: "omuseum",
-  databaseURL: "1번에서 복사한 주소",
+  databaseURL: "https://omuseum-default-rtdb.asia-southeast1.firebasedatabase.app/",
   storageBucket: "omuseum.firebasestorage.app",
   messagingSenderId: "1076735388171",
   appId: "1:1076735388171:web:2acc38bde2465a44a2f50e"
