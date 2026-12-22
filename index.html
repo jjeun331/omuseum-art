@@ -135,6 +135,11 @@
   #shotMenu button small { font-size: 14px; font-weight: normal; opacity: .9; }
   #shotMenu button:active, #shotView button:active { background: rgba(53,48,45,.92); }
   #shotMenu #shotCancel { flex-direction: row; background: rgba(53,48,45,.5); }
+  .poseLbl { margin: 0 0 2px; font-size: 15px; font-weight: bold; color: #6b645f; text-align: left; }
+  .poseRow { display: flex; gap: 8px; margin-bottom: 6px; }
+  #shotMenu .poseRow button { flex: 1; min-height: 48px; margin-top: 0; flex-direction: row; font-size: 17px; background: #efecea; color: #4a4440; border: 2px solid transparent; }
+  #shotMenu .poseRow button[aria-pressed="true"] { background: #fff6d6; color: #35302d; border-color: #e8b400; }
+  #shotMenu .poseRow button:active { background: #e4e0dc; }
   .sCard { width: min(760px, 100%); max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: #fff; }
   #shotImg { display: block; width: 100%; min-height: 0; flex: 1 1 auto; object-fit: contain; border-radius: 10px; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
   .sHint { margin: 0; text-align: center; font-size: 14px; color: #6b645f; }
@@ -485,6 +490,11 @@
   <div class="bCard">
     <h2 id="shotTitle">사진 찍기</h2>
     <p>포토월 앞에서 기념사진을 찍어요.<br>사진은 내 기기에만 저장돼요.</p>
+    <p class="poseLbl">포즈 고르기</p>
+    <div class="poseRow">
+      <button id="poseWave" type="button" aria-pressed="true">👋 손 흔들기</button>
+      <button id="poseDown" type="button" aria-pressed="false">🧍 손 내리기</button>
+    </div>
     <button id="shotNear" type="button">친구랑 찍기<small id="shotNearSub"></small></button>
     <button id="shotAll" type="button">우리 반 다 같이<small id="shotAllSub"></small></button>
     <button id="shotCancel" type="button">닫기</button>
@@ -3411,6 +3421,14 @@
   onTap($('shotCancel'), closeShotMenu);
   onTap($('shotNear'), function () { startShot('near'); });
   onTap($('shotAll'), function () { startShot('all'); });
+  var shotPose = 'wave';                                    // 포즈: 'wave' 손 흔들기, 'down' 손 내리기 (마지막에 고른 것을 기억)
+  function setPose(p) {
+    shotPose = p;
+    $('poseWave').setAttribute('aria-pressed', p === 'wave' ? 'true' : 'false');
+    $('poseDown').setAttribute('aria-pressed', p === 'down' ? 'true' : 'false');
+  }
+  onTap($('poseWave'), function () { setPose('wave'); });
+  onTap($('poseDown'), function () { setPose('down'); });
 
   /* 사진 소리: 소리 파일 없이 브라우저가 직접 만듦 (용량 0). 기기가 무음이면 들리지 않음 */
   var actx = null;
@@ -3454,7 +3472,7 @@
       if (ended) { box.style.display = 'none'; shooting = false; return; }
       box.textContent = n;
       if (n > 0) beep(n === 1 ? 1320 : 880);
-      if (n === 1) me.wave(1.8);
+      if (n === 1 && shotPose === 'wave') me.wave(1.8);
       if (n-- > 0) return setTimeout(tick, 800);
       box.style.display = 'none';
       shutter();
@@ -3514,7 +3532,8 @@
       var x = s.x, z = zf - s.r * 0.6, y = s.r * 0.5;                    // 뒷줄은 머리 하나만큼 높이 (계단에 선 것처럼)
       ch.group.position.set(x, y, z);
       ch.group.rotation.y = Math.atan2(-x, cam.position.z - z) * 0.7 + (rnd() - 0.5) * 0.12;   // 카메라 쪽을 바라봄
-      ch.wave(1.8); ch.step(0.3 + rnd() * 0.35, 0);                      // 손을 든 순간
+      if (shotPose === 'wave') { ch.wave(1.8); ch.step(0.3 + rnd() * 0.35, 0); }   // 손을 든 순간
+      else ch.step(0.01, 0);                                             // 손 내리기: 차렷 자세
       sc.add(ch.group); made.push(ch);
     });
 
