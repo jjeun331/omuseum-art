@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 우리 학년 작품 전시관 v0.5.2 교사용 ('포토존 안내글' → '포토월 안내글'. 로그인, 전시 만들기, 작품 올리기, 입장 번호와 학생 별명 보기·지우기, QR, 좋아요·전구 기록과 CSV) -->
+<!-- 우리 학년 작품 전시관 v0.5.4 교사용 ([소감] 탭: 우리 반 전시 소감 벽 보기, 작성자 입장 번호 확인, 고치기·지우기, 시험 기록 지우기. '포토존 안내글' → '포토월 안내글'. 로그인, 전시 만들기, 작품 올리기, 입장 번호와 학생 별명 보기·지우기, QR, 좋아요·전구 기록과 CSV) -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -122,6 +122,7 @@
       <button role="tab" data-tab="tInfo">전시 정보</button>
       <button role="tab" data-tab="tRoster">입장 번호</button>
       <button role="tab" data-tab="tLikes">좋아요</button>
+      <button role="tab" data-tab="tNotes">소감</button>
       <button role="tab" data-tab="tQr">QR·코드</button>
     </nav>
   </header>
@@ -215,6 +216,23 @@
         <h2>시험 기록 지우기</h2>
         <p class="hint">우리 반 전시에 남은 좋아요·전구 기록을 모두 지워요. 시험이 끝나고 수업 전에 쓰세요. 되돌릴 수 없어요.</p>
         <button class="danger" id="lClear">우리 반 전시 좋아요 기록 모두 지우기</button>
+      </div>
+    </section>
+
+    <section id="tNotes" hidden>
+      <div class="panel">
+        <h2>소감 벽 <span id="nCnt"></span></h2>
+        <p class="hint">우리 반 전시의 마지막 공간 '우리의 전시회 한마디' 벽에 붙은 소감이에요. 학생 화면에는 별명만 보이고, 입장 번호는 이 화면에서만 보여요.<br>
+        알맞지 않은 소감은 [지우기]를 누르세요. 지운 학생은 이 전시에 소감을 다시 쓸 수 없어요.</p>
+        <div class="row"><button class="main" id="nLoad">소감 불러오기</button><span class="hint" id="nWhen"></span></div>
+        <div class="warn" id="nErr" role="alert" hidden></div>
+        <div class="tbl" id="nList"></div>
+        <div class="row"><button id="nCsv" disabled>소감 CSV 내려받기</button></div>
+      </div>
+      <div class="panel">
+        <h2>시험 기록 지우기</h2>
+        <p class="hint">우리 반 전시의 소감과 '누가 썼는지' 기록을 모두 지워요. 지우면 학생들이 소감을 다시 쓸 수 있어요. 시험이 끝나고 수업 전에 쓰세요. 되돌릴 수 없어요.</p>
+        <button class="danger" id="nClear">우리 반 전시 소감 모두 지우기</button>
       </div>
     </section>
 
@@ -399,6 +417,7 @@ function openTab(id) {
   });
   if (id === 'tQr') drawPoster();
   if (id === 'tLikes' && !likes) loadLikes();
+  if (id === 'tNotes' && !noteRows) loadNotes();
 }
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => openTab(b.dataset.tab); });
 
@@ -692,6 +711,7 @@ $('delEx').onclick = async () => {
         await p.commit();
       }
       await clearVotes(code);                                // 좋아요 기록도 지우기
+      await clearNotes(code);                                // 소감 벽도 지우기
       const b = F.writeBatch(db);                            // 목록과 전시는 마지막에 지우기
       b.delete(listRef(code)); b.delete(exRef(code));
       await b.commit();
@@ -792,6 +812,81 @@ $('lClear').onclick = async () => {
   try { const n = await clearVotes(code); alert('학생 ' + n + '명의 기록을 지웠어요.'); await loadLikes(); }
   catch (e) { alert('지우지 못했어요. ' + explain(e)); }
   $('lClear').disabled = false;
+};
+
+/* =====================================================================
+   소감 벽 (exhibitions/전시코드/wall/notes = { n: { 카드ID: { k: 별명, t: 소감, c, at } } },
+           exhibitions/전시코드/noteKeys/입장번호 = { rid: 카드ID, del: 지웠으면 true })
+   ===================================================================== */
+const wallRef = c => F.doc(db, 'exhibitions', c, 'wall', 'notes');
+const keysCol = c => F.collection(db, 'exhibitions', c, 'noteKeys');
+let noteRows = null;
+const when = ts => ts && ts.toDate ? ts.toDate().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+async function loadNotes() {
+  $('nLoad').disabled = true; $('nLoad').textContent = '불러오는 중...'; say($('nErr'), '');
+  try {
+    const [w, k] = await Promise.all([F.getDoc(wallRef(code)), F.getDocs(keysCol(code))]);
+    const n = (w.exists() && w.data().n) || {}, who = new Map();
+    k.docs.forEach(d => who.set(d.data().rid, { num: d.id, del: d.data().del === true }));
+    noteRows = Object.entries(n).map(([rid, x]) => ({ rid, num: (who.get(rid) || {}).num || '?', nick: x.k || '', text: x.t || '', at: x.at, ms: x.at && x.at.toMillis ? x.at.toMillis() : 0 }))
+      .sort((a, b) => a.ms - b.ms);
+    const gone = [...who.values()].filter(x => x.del).map(x => x.num).sort();
+    drawNotes(gone);
+    $('nWhen').textContent = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ' 기준';
+  } catch (e) { say($('nErr'), '불러오지 못했어요. ' + explain(e)); }
+  $('nLoad').disabled = false; $('nLoad').textContent = '새로 불러오기';
+}
+function drawNotes(gone) {
+  $('nCnt').textContent = noteRows.length + '개';
+  $('nCsv').disabled = !noteRows.length;
+  if (!noteRows.length) { $('nList').replaceChildren(el('p', { className: 'hint', textContent: '아직 소감이 없어요.' + (gone.length ? ' (지운 소감: ' + gone.join(', ') + '번)' : '') })); return; }
+  const t = el('table', {}, el('thead', {}, el('tr', {}, ...['입장 번호', '별명', '소감', '쓴 때', ''].map(h => el('th', { textContent: h })))));
+  const body = el('tbody');
+  noteRows.forEach(r => {
+    body.append(el('tr', {},
+      el('td', { textContent: r.num }), el('td', { textContent: r.nick }), el('td', { textContent: r.text, className: 't' }), el('td', { textContent: when(r.at) }),
+      el('td', {}, el('button', { textContent: '고치기', onclick: () => editNote(r) }), ' ', el('button', { textContent: '지우기', className: 'danger', onclick: () => delNote(r) }))));
+  });
+  t.append(body);
+  $('nList').replaceChildren(t);
+  if (gone.length) $('nList').append(el('p', { className: 'hint', textContent: '지운 소감의 입장 번호: ' + gone.join(', ') + ' (이 학생들은 다시 쓸 수 없어요)', style: 'padding:0 10px' }));
+}
+async function editNote(r) {                      // 이상한 글을 선생님이 고치기 (50자까지)
+  const t = prompt(r.nick + '(' + r.num + '번)의 소감을 고쳐 주세요. 50자까지 쓸 수 있어요.', r.text);
+  if (t === null) return;
+  const v = t.replace(/\s+/g, ' ').trim().slice(0, 50);
+  if (!v) return alert('빈 소감은 저장할 수 없어요. 지우려면 [지우기]를 눌러 주세요.');
+  try { await F.updateDoc(wallRef(code), new F.FieldPath('n', r.rid, 't'), v); await loadNotes(); }
+  catch (e) { alert('고치지 못했어요. ' + explain(e)); }
+}
+async function delNote(r) {
+  if (!confirm(r.nick + '(' + r.num + '번)의 소감을 지울까요?\n"' + r.text + '"\n지우면 이 학생은 이 전시에 소감을 다시 쓸 수 없어요.')) return;
+  try {
+    const b = F.writeBatch(db);
+    b.update(wallRef(code), new F.FieldPath('n', r.rid), F.deleteField());
+    if (r.num !== '?') b.update(F.doc(db, 'exhibitions', code, 'noteKeys', r.num), { del: true });   // 표시를 남겨 다시 쓰지 못하게
+    await b.commit();
+    await loadNotes();
+  } catch (e) { alert('지우지 못했어요. ' + explain(e)); }
+}
+async function clearNotes(c) {                    // 한 전시의 소감과 기록 모두 지우기
+  const docs = (await F.getDocs(keysCol(c))).docs;
+  for (let i = 0; i < docs.length; i += 400) {
+    const b = F.writeBatch(db);
+    docs.slice(i, i + 400).forEach(d => b.delete(d.ref));
+    await b.commit();
+  }
+  await F.deleteDoc(wallRef(c));
+  return docs.length;
+}
+$('nLoad').onclick = loadNotes;
+$('nCsv').onclick = () => save(new Blob([csv(['입장 번호', '이름', '별명', '소감', '쓴 때'], noteRows.map(r => [{ raw: '="' + r.num + '"' }, '', r.nick, r.text, when(r.at)]))], { type: 'text/csv' }), '소감 ' + info.className + ' ' + today() + '.csv');
+$('nClear').onclick = async () => {
+  if (!confirm("'" + info.title + "' 전시의 소감을 모두 지울까요?\n학생 화면의 소감 벽도 비고, 학생들이 소감을 다시 쓸 수 있게 돼요. 되돌릴 수 없어요.")) return;
+  $('nClear').disabled = true;
+  try { await clearNotes(code); noteRows = null; alert('소감을 모두 지웠어요.'); await loadNotes(); }
+  catch (e) { alert('지우지 못했어요. ' + explain(e)); }
+  $('nClear').disabled = false;
 };
 
 /* =====================================================================
